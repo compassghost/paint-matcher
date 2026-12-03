@@ -43,7 +43,8 @@ const warnings:Record<PaintType,string>={
 };
 let current:RGB|undefined,shownTarget:RGB|undefined;
 function render(result:Result){
- const best=suggested(result),cards:HTMLElement[]=[];
+ // Nothing is suggested when even the closest answer is far off.
+ const nearest=suggested(result),best=nearest&&nearest.difference<14?nearest:undefined,cards:HTMLElement[]=[];
  const [first,...others]=result.single;
  if(!first){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
  const warning=warnings[result.type];if(warning)cards.push(element('p',warning,'note'));

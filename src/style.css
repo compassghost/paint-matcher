@@ -19,7 +19,7 @@ input,select,button{font:inherit;color:inherit;max-width:100%}
 input[type=checkbox]{accent-color:var(--accent);margin:0}
 select,button{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 button{cursor:pointer}
-#loupe{width:143px;height:143px;flex:none;align-self:center;border:1px solid var(--line);border-radius:7px;image-rendering:pixelated}
+#loupe{width:99px;height:99px;flex:none;align-self:center;border:1px solid var(--line);border-radius:7px;image-rendering:pixelated}
 #status{margin:0;overflow-wrap:anywhere}
 #status:empty{position:absolute;width:1px;height:1px;overflow:hidden}
 #local{margin:0;padding:9px 11px;border:1px solid var(--accent);border-radius:7px;background:color-mix(in srgb,var(--accent) 14%,transparent);font-size:13px}

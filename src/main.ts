@@ -9,7 +9,7 @@ import {median} from './sample';
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
 const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),type=get<HTMLSelectElement>('#type'),favour=get('#favour');
-const most=get('#most'),mostValue=get<HTMLOutputElement>('#most-value');
+const tabs=[...document.querySelectorAll<HTMLButtonElement>('#tabs button')];
 const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),answers=get<HTMLElement>('#answers');
 const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
 
@@ -43,18 +43,29 @@ const warnings:Record<PaintType,string>={
  clear:'Clear paint takes on the color underneath, so its look depends on your base coat and the number of coats. Clears are not mixed here.',
 };
 let current:RGB|undefined,shownTarget:RGB|undefined;
-function render(result:Result){
+/** The chosen number of paints, and the last answers, so changing tabs needs no new search. */
+let view=1,latest:Result|undefined;
+const titles=['Single paint','Mix of two','Mix of three'];
+function render(){
+ const mixable=type.value==='normal',shown=mixable?view:1;
  // Nothing is suggested when even the closest answer is far off.
- const nearest=suggested(result),best=nearest&&nearest.difference<14?nearest:undefined,cards:HTMLElement[]=[];
- const [first,...others]=result.single;
- if(!first){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
- const warning=warnings[result.type];if(warning)cards.push(element('p',warning,'note'));
- cards.push(card('Single paint',first,best===first));
- if(result.two)cards.push(card('Mix of two',result.two,best===result.two));
- if(result.three)cards.push(card('Mix of three',result.three,best===result.three));
- if(others.length){cards.push(element('h2','Other single paints'));others.forEach(a=>cards.push(card('Single paint',a,false)));}
+ const nearest=latest&&suggested(latest),best=nearest&&nearest.difference<14?nearest:undefined;
+ tabs.forEach((tab,i)=>{const chosen=i+1===shown;tab.disabled=!mixable&&i>0;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;
+  const holds=mixable&&!!best&&best.parts.length===i+1;tab.classList.toggle('holds',holds);tab.title=holds?'Holds the suggested answer':'';});
+ answers.setAttribute('aria-labelledby','tab-'+shown);
+ if(!latest)return;
+ if(!latest.single.length){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
+ const list=[latest.single,latest.two,latest.three][shown-1],cards:HTMLElement[]=[];
+ const warning=warnings[latest.type];if(warning)cards.push(element('p',warning,'note'));
+ list.forEach((a,i)=>cards.push(card(i?`${titles[shown-1]} · option ${i+1}`:`${titles[shown-1]} · closest`,a,a===best)));
+ if(!list.length)cards.push(element('p','Too few paints for a mix of this size.','note'));
  answers.replaceChildren(...cards);
 }
+function choose(paints:number){view=paints;render();get<HTMLElement>('#results').scrollTop=0;}
+tabs.forEach((tab,i)=>{
+ tab.onclick=()=>choose(i+1);
+ tab.onkeydown=e=>{const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(!step||type.value!=='normal')return;e.preventDefault();const next=(i+step+tabs.length)%tabs.length;choose(next+1);tabs[next].focus();};
+});
 
 const worker=new MatchWorker();
 function send(){
@@ -65,13 +76,13 @@ worker.onerror=()=>{working=false;busy(false);say('Matching failed in this brows
 worker.onmessage=({data}:MessageEvent<Reply>)=>{
  working=false;
  // A newer pick replaces this answer.
- if(data.id===revision){busy(false);if('error' in data)say(data.error);else{current=shownTarget;render(data.result);}}
+ if(data.id===revision){busy(false);if('error' in data)say(data.error);else{current=shownTarget;latest=data.result;render();}}
  send();
 };
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,most:Number(most.value) as 1|2|3}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked}};send();
 }
 
 let colour:RGB|undefined;
@@ -152,6 +163,5 @@ addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');co
 size.onchange=()=>{if(point)pick(point.x,point.y);};
 const again=()=>{if(colour)ask(colour);};
 for(const input of [...boxes,favour])input.onchange=again;
-/** Only normal paints are mixed, so the slider rests for the other types. */
-type.onchange=()=>{most.disabled=type.value!=='normal';again();};
-most.oninput=()=>{mostValue.value=most.value;again();};
+/** Only normal paints are mixed, so the mix tabs rest for the other types. */
+type.onchange=()=>{latest=undefined;answers.replaceChildren();render();again();};

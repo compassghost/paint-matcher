@@ -18,24 +18,32 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   let start=Date.now();const at=await clickPatch(1);await settled();console.log(`first match: ${((Date.now()-start)/1000).toFixed(1)} s`);
   assert.match(await page.locator('#picked').innerText(),/#9678C8/);
   const m=await page.locator('#marker').boundingBox();assert.ok(Math.abs(m.x+m.width/2-at.x)<2&&Math.abs(m.y+m.height/2-at.y)<2,'marker sits on the pick');
-  let text=await cards();assert.equal(text.length,5);assert.ok(text[1].includes('Mix of two')&&text[1].includes('part'),text[1]);assert.equal(await page.locator('.card.best').count(),1);
-  await page.screenshot({path:path.join(out,'purple.png')});
-  start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
-  assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);
-  // The slider limits how many paints go into an answer.
-  for(const [most,count,mixes] of [['1',6,0],['2',4,1],['3',5,2]]){
-   await page.locator('#most').fill(most);await page.waitForFunction(n=>document.querySelectorAll('.card').length===n&&document.querySelector('#answers').getAttribute('aria-busy')==='false',count,{timeout:90000});
-   assert.equal((await cards()).filter(t=>t.includes('Mix of')).length,mixes);assert.equal(await page.locator('#most-value').innerText(),most);
-   if(most==='1')await page.screenshot({path:path.join(out,'single.png')});
+  // The tabs on the right choose how many paints; switching them needs no new search.
+  const tab=n=>page.locator('#tab-'+n);
+  assert.equal(await tab(1).getAttribute('aria-selected'),'true');assert.equal((await cards()).length,6);
+  assert.equal(await page.locator('#tabs button.holds').count(),1);
+  const box=await page.locator('#tabs').boundingBox();assert.ok(box.x>(await page.evaluate(()=>innerWidth))/2,'tabs are on the right');
+  let suggestions=0;
+  for(const [n,count,title] of [[2,4,'Mix of two'],[3,4,'Mix of three'],[1,6,'Single paint']]){
+   await tab(n).click();assert.equal(await page.locator('#answers').getAttribute('aria-busy'),'false');
+   const text=await cards();assert.equal(text.length,count);assert.ok(text.every(t=>t.includes(title)),text.join());suggestions+=await page.locator('.card.best').count();
+   await page.screenshot({path:path.join(out,'tab-'+n+'.png')});
   }
+  assert.equal(suggestions,1);
+  await tab(1).focus();await page.keyboard.press('ArrowRight');assert.equal(await tab(2).getAttribute('aria-selected'),'true');
+  // The chosen tab stays for the next pick.
+  start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  assert.equal(await tab(2).getAttribute('aria-selected'),'true');assert.match((await cards())[0],/Mix of two/);
+  await tab(1).click();assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);await tab(3).click();
   // The paint type limits the search; only normal paints are mixed.
   await clickPatch(3);await settled();assert.equal(await page.locator('#type').inputValue(),'normal');
   for(const [type,word] of [['metallic','metallic paint'],['clear','Clear paint']]){
    await page.locator('#type').selectOption(type);await page.waitForFunction(w=>document.querySelector('#answers').innerText.includes(w),word);await settled();
-   assert.equal(await page.locator('#most').isDisabled(),true);const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
+   assert.equal(await tab(1).getAttribute('aria-selected'),'true');assert.equal(await tab(2).isDisabled(),true);const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
   }
   await page.locator('input[value="Model Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no paints of this type'));
-  await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Mix of two'));await settled();
+  await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Mix of three'));await settled();
+  assert.equal(await tab(3).getAttribute('aria-selected'),'true','the mix tab comes back with normal paints');
   for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).uncheck();
   await page.waitForFunction(()=>[...document.querySelectorAll('.card li small')].every(s=>s.textContent.includes('Mecha Color')));await settled();
   await page.locator('input[value="Mecha Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Tick at least one range'));

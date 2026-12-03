@@ -17,8 +17,13 @@ label.check{flex-direction:row;align-items:center;gap:8px}
 fieldset{margin:0;border:1px solid var(--line);border-radius:7px;display:flex;flex-direction:column;gap:6px}
 input,select,button{font:inherit;color:inherit;max-width:100%}
 input[type=checkbox]{accent-color:var(--accent);margin:0}
-input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
-input[type=range]:disabled{opacity:.45}
+#head{position:sticky;top:-16px;z-index:1;margin:-16px -16px 0;padding:16px 16px 0;background:var(--panel);display:flex;flex-direction:column;gap:10px}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--dim)}
+#tabs button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--text);font-weight:600}
+#tabs button:disabled{opacity:.4;cursor:default}
+/* A dot marks the tab that holds the suggested answer. */
+#tabs button.holds::after{content:" •";color:var(--accent)}
 select,button{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 button{cursor:pointer}
 #loupe{width:99px;height:99px;flex:none;align-self:center;border:1px solid var(--line);border-radius:7px;image-rendering:pixelated}

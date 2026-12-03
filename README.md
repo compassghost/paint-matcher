@@ -1,6 +1,6 @@
 # Paint Matcher
 
-Paste or choose a picture, click a color, and get the closest Vallejo paint, a mix of two and a mix of three. A slider limits answers to one, two or three paints. Everything runs in the browser: the built page is a single file whose content security policy forbids network requests. No generative AI.
+Paste or choose a picture, click a color, and get the closest Vallejo paints and mixes. Tabs on the right switch between answers using one, two or three paints. Everything runs in the browser: the built page is a single file whose content security policy forbids network requests. No generative AI.
 
 ## Paints
 

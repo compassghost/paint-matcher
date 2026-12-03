@@ -9,7 +9,7 @@ import {median} from '../src/sample';
 
 const paints=parsePaints(table),byCode=(code:string)=>paints.find(p=>p.code===code);
 const mix=(colours:RGB[],parts:number[])=>mixInto([0,0,0],colours.map(absorption),parts).map(toSrgb) as RGB;
-const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false,most:3 as 1|2|3};
+const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false};
 
 describe('colour difference',()=>{
  it('matches a published CIEDE2000 example',()=>{expect(deltaE([50,2.6772,-79.7751],[50,0,-82.7485])).toBeCloseTo(2.0425,3);});
@@ -72,28 +72,30 @@ describe('matching',()=>{
  });
  it('gets closer with a mix when no single paint fits',()=>{
   const result=match([150,120,200],all);
-  expect(result.two!.difference).toBeLessThan(result.single[0].difference);expect(result.three!.difference).toBeLessThan(result.single[0].difference);
-  expect(result.two!.parts).toHaveLength(2);expect(result.three!.parts).toHaveLength(3);
+  expect(result.two[0].difference).toBeLessThan(result.single[0].difference);expect(result.three[0].difference).toBeLessThan(result.single[0].difference);
  });
- it('uses no more paints than asked for',()=>{
-  const one=match([150,120,200],{...all,most:1}),two=match([150,120,200],{...all,most:2});
-  expect(one.single).toHaveLength(6);expect([one.two,one.three]).toEqual([undefined,undefined]);expect(suggested(one)).toBe(one.single[0]);
-  expect(two.single).toHaveLength(3);expect(two.two!.parts).toHaveLength(2);expect(two.three).toBeUndefined();
+ it('lists several answers for each number of paints, best first and none repeated',()=>{
+  const result=match([150,120,200],all);
+  ([[result.single,6,1],[result.two,4,2],[result.three,4,3]] as const).forEach(([list,count,size])=>{
+   expect(list).toHaveLength(count);expect(list.every(a=>a.parts.length===size)).toBe(true);
+   expect(list.map(a=>a.difference)).toEqual(list.map(a=>a.difference).sort((a,b)=>a-b));
+   expect(new Set(list.map(a=>a.parts.map(p=>p.paint.code).sort().join())).size).toBe(count);
+  });
  });
  it('keeps each search to one paint type',()=>{
   const normal=match(byCode('70.801')!.rgb,all);
-  for(const answer of [...normal.single,normal.two!,normal.three!])for(const {paint} of answer.parts)expect(paint.type).toBe('normal');
+  for(const answer of [...normal.single,...normal.two,...normal.three])for(const {paint} of answer.parts)expect(paint.type).toBe('normal');
   for(const [type,code] of [['metallic','70.801'],['clear','70.934']] as const){
    const result=match(byCode(code)!.rgb,{...all,type});
-   expect(result.single[0].parts[0].paint.code).toBe(code);expect(result.single).toHaveLength(6);expect([result.two,result.three]).toEqual([undefined,undefined]);
+   expect(result.single[0].parts[0].paint.code).toBe(code);expect(result.single).toHaveLength(6);expect([...result.two,...result.three]).toEqual([]);
    for(const {parts} of result.single)expect(parts[0].paint.type).toBe(type);
   }
   expect(match([200,0,0],{...all,type:'clear',ranges:['Mecha Color']}).single).toEqual([]);
  });
  it('searches only the chosen ranges',()=>{
   const result=match([90,140,60],{...all,ranges:['Mecha Color']});
-  for(const answer of [...result.single,result.two!,result.three!])for(const {paint} of answer.parts)expect(paint.range).toBe('Mecha Color');
-  expect(match([1,2,3],{...all,ranges:[]})).toMatchObject({single:[],two:undefined,three:undefined});
+  for(const answer of [...result.single,...result.two,...result.three])for(const {paint} of answer.parts)expect(paint.range).toBe('Mecha Color');
+  expect(match([1,2,3],{...all,ranges:[]})).toMatchObject({single:[],two:[],three:[]});
  });
 });
 describe('sampling',()=>{

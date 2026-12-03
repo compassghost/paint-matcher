@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Paint Matcher</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#f4f4f6;--panel:#fff;--text:#1c1d22;--dim:#5d606c;--line:#d5d7de;--accent:#5a48e0}
+@media (prefers-color-scheme:dark){:root{--bg:#15171d;--panel:#1e212a;--text:#e8e9ef;--dim:#a0a4b3;--line:#343846;--accent:#a99cff}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:26px;margin:12px 0}
+h2{font-size:19px;margin:32px 0 8px}
+a{color:var(--accent)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:14px}
+.note{color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html">&larr; Paint Matcher</a>
+<h1>How it works</h1>
+<p>Everything is arithmetic on colors, done in your browser. There is no generative AI and no trained model, and your picture is not uploaded.</p>
+
+<h2>Picking</h2>
+<p>The picked color is the middle value (median) of each of red, green and blue over the sample square, so grain or a stray line pixel does not sway it.</p>
+
+<h2>Comparing colors</h2>
+<p>Colors are converted to CIELAB, a space built around how people see, and compared with the CIEDE2000 difference formula. A difference near 1 is hard to see; above 10 is plainly another color. "Favor hue over lightness" makes differences in lightness count for a quarter as much, which helps when you pick from a shaded or highlighted area.</p>
+
+<h2>Predicting a mix</h2>
+<p>Paint does not mix like light on a screen: averaging the numbers for blue and yellow gives grey, while the paints give green. So each paint's screen color is first turned into a smooth reflectance spectrum, 18 values across visible light, using the method S. A. Burns describes. Mixing then follows Kubelka-Munk theory, published in 1931, in its simplest form:</p>
+<pre>K/S of a paint = (1 &minus; R)&sup2; / (2R)
+K/S of a mix   = average of the paints' K/S, weighted by parts
+R of the mix   = 1 + K/S &minus; &radic;((K/S)&sup2; + 2 K/S)</pre>
+<p>R is the share of light reflected at one wavelength. It is kept between 4% and 97%, because no real paint reflects nothing or everything. The mixed spectrum is turned back into a screen color.</p>
+
+<h2>Searching</h2>
+<p>Every pair of paints is tried in whole-number recipes of up to six parts in total. A third paint is then tried on top of the most promising pairs, up to seven parts in total. The suggested answer is the one with the fewest paints that comes within 1.5 of the closest.</p>
+
+<h2>Which paints are included</h2>
+<p>Solid colors from Vallejo Mecha Color, Model Color and Game Color. Inks, washes, glazes, transparent, clear and fluorescent paints, effect paints, varnishes and primers are left out. Metallics are listed only when you ask, separately, and are never mixed. Many entries do not say what they are by name, so they were sorted by product code; if you spot a wrong one, please report it.</p>
+
+<h2>Limits</h2>
+<p>The paint colors are approximate screen values from a community table, not measurements. Real mixes also depend on how strong each pigment is, which a screen color cannot show: dark and intense paints often take over faster than predicted. Your picture's lighting and your screen change what you pick and see. Treat a recipe as a starting point and test it before painting.</p>
+<p class="note">Paint data: <a href="https://github.com/Arcturus5404/miniature-paints" target="_blank" rel="noopener noreferrer">miniature-paints</a>, MIT license, &copy; 2022 Rick Fleuren. Vallejo is a trademark of its owner; this site is not affiliated with or endorsed by them. Source code: <a href="https://github.com/compassghost/paint-matcher" target="_blank" rel="noopener noreferrer">paint-matcher repository</a>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "paint-matcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Matches a colour picked from a picture to Vallejo paints and mixes",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --root .",
+    "test:site": "npm run build && node tests/site.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "electron": "^44.7.0",
+    "typescript": "^5.7.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.4"
+  }
+}

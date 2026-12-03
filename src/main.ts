@@ -1,0 +1,148 @@
+/// <reference types="vite/client" />
+import MatchWorker from './worker?worker&inline';
+import type {Job,Reply} from './worker';
+import {toHex,type RGB} from './color';
+import {closeness,suggested,type Answer,type Result} from './match';
+import {median} from './sample';
+
+const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
+const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
+const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),metallics=get('#metallics'),favour=get('#favour');
+const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),answers=get<HTMLElement>('#answers');
+const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
+
+get<HTMLElement>('#unbuilt').remove();
+let point:{x:number;y:number}|undefined,revision=0,working=false,next:Job|undefined;
+/** Text appears here only when something has gone wrong. */
+const say=(message:string)=>{status.textContent=message;};
+const context=()=>canvas.getContext('2d',{willReadFrequently:true})!;
+const busy=(on:boolean)=>answers.setAttribute('aria-busy',String(on));
+
+function element(tag:string,text='',className=''){const e=document.createElement(tag);e.textContent=text;if(className)e.className=className;return e;}
+function swatch(rgb:RGB){const e=element('span','','swatch');e.style.background=toHex(rgb);e.title=toHex(rgb);return e;}
+
+function card(title:string,answer:Answer,best:boolean){
+ const box=element('article','','card'+(best?' best':''));
+ const head=element('header');head.append(element('h3',title),element('span',best?'Suggested':'','badge'));
+ const compare=element('div','','compare');const from=swatch(current!),to=swatch(answer.rgb);from.title='Your pick '+from.title;to.title=(answer.parts.length>1?'Predicted mix ':'Paint ')+to.title;compare.append(from,to);
+ const list=element('ul');
+ for(const {paint,parts} of answer.parts){
+  const item=element('li'),text=element('span');
+  text.append(element('b',(answer.parts.length>1?`${parts} ${parts===1?'part':'parts'} · `:'')+paint.name),element('small',`${paint.code} · ${paint.range}`));
+  item.append(swatch(paint.rgb),text);list.append(item);
+ }
+ const note=element('p',`${closeness(answer.difference)} (difference ${answer.difference.toFixed(1)})`,'note');
+ box.append(head,compare,list,note);return box;
+}
+
+let current:RGB|undefined,shownTarget:RGB|undefined;
+function render(result:Result){
+ const best=suggested(result),cards:HTMLElement[]=[];
+ const [first,...others]=result.single;
+ if(!first){answers.replaceChildren(element('p','No paints to search. Tick at least one range.','note'));return;}
+ cards.push(card('Single paint',first,best===first));
+ if(result.two)cards.push(card('Mix of two',result.two,best===result.two));
+ if(result.three)cards.push(card('Mix of three',result.three,best===result.three));
+ if(result.metallic.length){
+  cards.push(element('h2','Closest metallics'),element('p','A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch. Metallics are never mixed here.','note'));
+  result.metallic.forEach(a=>cards.push(card('Metallic',a,false)));
+ }
+ if(others.length){cards.push(element('h2','Other single paints'));others.forEach(a=>cards.push(card('Single paint',a,false)));}
+ answers.replaceChildren(...cards);
+}
+
+const worker=new MatchWorker();
+function send(){
+ if(working||!next)return;
+ working=true;shownTarget=next.target;worker.postMessage(next);next=undefined;
+}
+worker.onerror=()=>{working=false;busy(false);say('Matching failed in this browser.');};
+worker.onmessage=({data}:MessageEvent<Reply>)=>{
+ working=false;
+ // A newer pick replaces this answer.
+ if(data.id===revision){busy(false);if('error' in data)say(data.error);else{current=shownTarget;render(data.result);}}
+ send();
+};
+
+function ask(target:RGB){
+ busy(true);say('');
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),metallics:metallics.checked,favourHue:favour.checked}};send();
+}
+
+let colour:RGB|undefined;
+function sample(x:number,y:number):RGB{
+ const n=Number(size.value),half=n>>1,left=Math.max(0,x-half),top=Math.max(0,y-half),w=Math.min(canvas.width,x+half+1)-left,h=Math.min(canvas.height,y+half+1)-top;
+ return median(context().getImageData(left,top,w,h).data,w,h);
+}
+/** Where the picture really sits inside its element, which letterboxes it. */
+function placed(){
+ const box=canvas.getBoundingClientRect(),scale=Math.min(box.width/canvas.width,box.height/canvas.height);
+ return {scale,left:box.left+(box.width-canvas.width*scale)/2,top:box.top+(box.height-canvas.height*scale)/2};
+}
+function under(e:PointerEvent){
+ const p=placed(),x=Math.floor((e.clientX-p.left)/p.scale),y=Math.floor((e.clientY-p.top)/p.scale);
+ return x>=0&&y>=0&&x<canvas.width&&y<canvas.height?{x,y}:undefined;
+}
+function magnify(x:number,y:number){
+ const view=loupe.getContext('2d')!,n=11;view.imageSmoothingEnabled=false;view.clearRect(0,0,loupe.width,loupe.height);
+ view.drawImage(canvas,x-(n>>1),y-(n>>1),n,n,0,0,loupe.width,loupe.height);
+ const cell=loupe.width/n,s=Number(size.value),from=((n-s)/2)*cell;view.lineWidth=1;view.strokeStyle='#000';view.strokeRect(from-.5,from-.5,s*cell+1,s*cell+1);view.strokeStyle='#fff';view.strokeRect(from+.5,from+.5,s*cell-1,s*cell-1);
+}
+function mark(){
+ marker.hidden=!point;if(!point)return;
+ const p=placed(),s=stage.getBoundingClientRect();
+ marker.style.left=`${p.left-s.left-stage.clientLeft+(point.x+.5)*p.scale}px`;marker.style.top=`${p.top-s.top-stage.clientTop+(point.y+.5)*p.scale}px`;
+}
+function pick(x:number,y:number){
+ point={x,y};colour=sample(x,y);mark();magnify(x,y);
+ picked.hidden=false;picked.replaceChildren(swatch(colour),element('span',`${toHex(colour)} · RGB ${colour.join(', ')}`));
+ ask(colour);
+}
+
+canvas.addEventListener('pointermove',e=>{const at=under(e);if(at)magnify(at.x,at.y);});
+canvas.addEventListener('pointerleave',()=>{if(point)magnify(point.x,point.y);});
+canvas.addEventListener('pointerup',e=>{const at=under(e);if(at&&e.button===0){canvas.focus({preventScroll:true});pick(at.x,at.y);}});
+canvas.addEventListener('keydown',e=>{
+ const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!move)return;
+ e.preventDefault();const step=e.shiftKey?10:1,from=point??{x:canvas.width>>1,y:canvas.height>>1};
+ pick(Math.min(canvas.width-1,Math.max(0,from.x+move[0]*step)),Math.min(canvas.height-1,Math.max(0,from.y+move[1]*step)));
+});
+new ResizeObserver(mark).observe(stage);
+
+async function open(blob:Blob){
+ try{
+  if(blob.size>40*1024*1024)throw Error('Choose a picture smaller than 40 MB.');
+  const picture=await createImageBitmap(blob);
+  if(picture.width*picture.height>64_000_000){picture.close();throw Error('Choose a picture under 64 megapixels.');}
+  canvas.width=picture.width;canvas.height=picture.height;
+  const c=context();c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(picture,0,0);picture.close();
+  canvas.hidden=false;empty.hidden=true;point=colour=undefined;revision++;next=undefined;busy(false);say('');
+  marker.hidden=true;picked.hidden=true;loupe.getContext('2d')!.clearRect(0,0,loupe.width,loupe.height);
+  answers.replaceChildren(element('p','Click a colour in the picture.','note'));
+ }catch(e){say(e instanceof DOMException?'That file could not be read as a picture.':(e as Error).message);}
+}
+
+get<HTMLButtonElement>('#choose').onclick=()=>file.click();
+file.onchange=()=>{const f=file.files?.[0];if(f)void open(f);file.value='';};
+const noPicture='No picture on the clipboard.';
+const isPicture=(type:string)=>type.startsWith('image/');
+addEventListener('paste',e=>{
+ const data=e.clipboardData;if(!data)return;
+ // Some sources list a copied image only among the items, not the files.
+ const found=[...data.files].find(f=>isPicture(f.type))??[...data.items].find(i=>i.kind==='file'&&isPicture(i.type))?.getAsFile();
+ if(found){e.preventDefault();void open(found);}
+ else say(noPicture);
+});
+get<HTMLButtonElement>('#paste').onclick=async()=>{
+ if(!navigator.clipboard?.read){say('Press Ctrl+V to paste in this browser.');return;}
+ try{
+  for(const item of await navigator.clipboard.read()){const type=item.types.find(isPicture);if(type){await open(await item.getType(type));return;}}
+  say(noPicture);
+ }catch{say('The browser did not allow clipboard access. Press Ctrl+V.');}
+};
+addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over');});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)stage.classList.remove('over');});
+addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');const f=e.dataTransfer?.files[0];if(f)void open(f);else say('That drag carried a link, not a picture file.');});
+
+size.onchange=()=>{if(point)pick(point.x,point.y);};
+for(const input of [...boxes,metallics,favour])input.onchange=()=>{if(colour)ask(colour);};

@@ -1,0 +1,40 @@
+// Drives the built single-file site in a hidden window.
+const {_electron:electron}=require('@playwright/test');const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),{pathToFileURL}=require('node:url');
+(async()=>{
+ const root=path.resolve(__dirname,'..'),out=path.join(root,'test-results');await fs.mkdir(out,{recursive:true});
+ const env={...process.env,CUDA_VISIBLE_DEVICES:''};delete env.ELECTRON_RUN_AS_NODE;
+ const app=await electron.launch({args:[path.join(__dirname,'test-main.cjs')],env});const page=await app.firstWindow();const errors=[],requests=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!/^(file|data|blob):/.test(r.url()))requests.push(r.url());});
+ const settled=()=>page.waitForFunction(()=>document.querySelector('#answers').getAttribute('aria-busy')==='false'&&document.querySelector('.card'),null,{timeout:90000,polling:100});
+ const cards=()=>page.locator('.card').allInnerTexts();
+ try{
+  await page.goto(pathToFileURL(path.join(root,'docs','index.html')).href);
+  assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
+  assert.equal(await page.title(),'Paint Matcher');assert.equal(await page.locator('#unbuilt').count(),0);
+  // Four flat patches, pasted as the user would paste a picture. The real clipboard is not touched.
+  await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=240;const x=c.getContext('2d');['#2f5fb0','#9678c8','#c23d2e','#8a6a2c'].forEach((fill,i)=>{x.fillStyle=fill;x.fillRect(i*100,0,100,240);});return new Promise(done=>c.toBlob(blob=>{const t=new DataTransfer();t.items.add(new File([blob],'image.png',{type:'image/png'}));dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));done();},'image/png'));});
+  await page.waitForFunction(()=>!document.querySelector('#picture').hidden&&document.querySelector('#picture').width===400);
+  const clickPatch=async i=>{const p=await page.evaluate(i=>{const c=document.querySelector('#picture'),b=c.getBoundingClientRect(),s=Math.min(b.width/c.width,b.height/c.height);return {x:b.left+(b.width-c.width*s)/2+(i*100+50)*s,y:b.top+(b.height-c.height*s)/2+120*s};},i);await page.mouse.click(p.x,p.y);return p;};
+  let start=Date.now();const at=await clickPatch(1);await settled();console.log(`first match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  assert.match(await page.locator('#picked').innerText(),/#9678C8/);
+  const m=await page.locator('#marker').boundingBox();assert.ok(Math.abs(m.x+m.width/2-at.x)<2&&Math.abs(m.y+m.height/2-at.y)<2,'marker sits on the pick');
+  let text=await cards();assert.equal(text.length,5);assert.ok(text[1].includes('Mix of two')&&text[1].includes('part'),text[1]);assert.equal(await page.locator('.card.best').count(),1);
+  await page.screenshot({path:path.join(out,'purple.png')});
+  start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);
+  // Metallics appear only on request, apart from the solid colours.
+  await clickPatch(3);await settled();assert.equal(await page.getByText('Closest metallics').count(),0);
+  await page.locator('#metallics').check();await page.waitForFunction(()=>document.body.innerText.includes('Closest metallics'));await settled();
+  assert.equal((await cards()).length,8);await page.screenshot({path:path.join(out,'metallics.png')});
+  await page.locator('#metallics').uncheck();await settled();
+  for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).uncheck();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.card li small')].every(s=>s.textContent.includes('Mecha Color')));await settled();
+  await page.locator('input[value="Mecha Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Tick at least one range'));
+  await page.locator('input[value="Mecha Color"]').check();await settled();
+  await page.locator('#picture').focus();const before=await page.locator('#marker').boundingBox();await page.keyboard.press('Shift+ArrowRight');assert.ok((await page.locator('#marker').boundingBox()).x>before.x);await settled();
+  await page.evaluate(()=>{const t=new DataTransfer();t.setData('text/plain','hello');dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('No picture on the clipboard'));
+  await page.setViewportSize({width:390,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'narrow layout scrolls sideways');await page.screenshot({path:path.join(out,'narrow.png')});
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);console.log('PASS');
+ }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

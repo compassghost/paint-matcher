@@ -1,0 +1,33 @@
+# Paint Matcher
+
+Paste or choose a picture, click a color, and get the closest Vallejo paint, a mix of two and a mix of three. Everything runs in the browser: the built page is a single file whose content security policy forbids network requests. No generative AI.
+
+## Paints
+
+Solid colors from **Mecha Color**, **Model Color** and **Game Color**. Metallics are shown only on request, separately, and never mixed. Inks, washes, glazes, transparent, clear and fluorescent paints, effects, varnishes and primers are left out. Many are not labelled as such in the source table, so [src/paints.ts](src/paints.ts) lists them by product code. Corrections go there.
+
+The colors come from [miniature-paints](https://github.com/Arcturus5404/miniature-paints) by Rick Fleuren, MIT license ([copy](data/LICENSE-miniature-paints.txt)). `data/Vallejo.md` is that project's table, unchanged. The values are approximate. This project is not affiliated with Vallejo.
+
+## Build and test
+
+```powershell
+npm install
+```
+
+```powershell
+npm run build
+```
+
+```powershell
+npm test
+```
+
+```powershell
+npm run test:site
+```
+
+Edit the pages in `src/` and `public/`. The build writes `docs/` and copies the two pages to the repository root, so GitHub Pages works from either.
+
+## Limits
+
+Predicted mixes use single-constant Kubelka-Munk theory on spectra reconstructed from screen colors. It does not know each pigment's strength. Test a recipe before painting.

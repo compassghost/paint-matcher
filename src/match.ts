@@ -1,11 +1,11 @@
 import {deltaE,labFromLinear,labFromRgb,toSrgb,type Lab,type RGB} from './color';
 import {absorption,mixInto} from './mix';
-import type {Paint} from './paints';
+import type {Paint,PaintType} from './paints';
 
 export interface Part{paint:Paint;parts:number;}
 export interface Answer{parts:Part[];rgb:RGB;difference:number;}
-export interface Result{single:Answer[];two?:Answer;three?:Answer;metallic:Answer[];}
-export interface Options{ranges:string[];metallics:boolean;favourHue:boolean;}
+export interface Result{type:PaintType;single:Answer[];two?:Answer;three?:Answer;}
+export interface Options{ranges:string[];type:PaintType;favourHue:boolean;}
 
 interface Entry{paint:Paint;lab:Lab;absorption?:Float64Array;}
 const gcd=(a:number,b:number):number=>b?gcd(b,a%b):a;
@@ -32,12 +32,14 @@ export function matcher(paints:Paint[]){
  const entries:Entry[]=paints.map(paint=>({paint,lab:labFromRgb(paint.rgb)}));
  return function match(target:RGB,options:Options):Result{
   const goal=labFromRgb(target),kL=options.favourHue?4:1;
-  const wanted=entries.filter(e=>options.ranges.includes(e.paint.range));
-  const alone=(list:Entry[])=>list.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:deltaE(goal,e.lab,kL)})).sort((a,b)=>a.difference-b.difference).slice(0,3);
-  const solid=wanted.filter(e=>!e.paint.metallic);
-  const result:Result={single:alone(solid),metallic:options.metallics?alone(wanted.filter(e=>e.paint.metallic)):[]};
+  const wanted=entries.filter(e=>e.paint.type===options.type&&options.ranges.includes(e.paint.range));
+  const mixable=options.type==='normal';
+  const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:deltaE(goal,e.lab,kL)})).sort((a,b)=>a.difference-b.difference).slice(0,mixable?3:6);
+  const result:Result={type:options.type,single};
+  // A screen colour says too little about metallic or see-through paint to predict a mix of it.
+  if(!mixable)return result;
   // Identical screen colours would only repeat the same mixes.
-  const pool=[...new Map(solid.map(e=>[e.paint.rgb.join(),e])).values()];
+  const pool=[...new Map(wanted.map(e=>[e.paint.rgb.join(),e])).values()];
   for(const e of pool)e.absorption??=absorption(e.paint.rgb);
   const out=[0,0,0];
   /** A quick estimate used to find promising mixes among millions. */

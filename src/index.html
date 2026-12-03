@@ -30,13 +30,19 @@
     <option value="11">11 × 11 pixels</option>
    </select>
   </label>
+  <label>Paint type
+   <select id="type" autocomplete="off">
+    <option value="normal" selected>Normal</option>
+    <option value="metallic">Metallics</option>
+    <option value="clear">Clear</option>
+   </select>
+  </label>
   <fieldset>
    <legend>Paint ranges</legend>
    <label class="check"><input type="checkbox" name="range" value="Mecha Color" checked> Mecha Color</label>
    <label class="check"><input type="checkbox" name="range" value="Model Color" checked> Model Color</label>
    <label class="check"><input type="checkbox" name="range" value="Game Color" checked> Game Color</label>
   </fieldset>
-  <label class="check"><input type="checkbox" id="metallics"> Show metallics</label>
   <label class="check"><input type="checkbox" id="favour"> Favor hue over lightness</label>
   <canvas id="loupe" width="143" height="143" aria-label="Magnified view under the cursor"></canvas>
   <p id="status" role="status" aria-live="polite"></p>

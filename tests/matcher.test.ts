@@ -3,13 +3,13 @@ import {describe,it,expect} from 'vitest';
 import table from '../data/Vallejo.md?raw';
 import {deltaE,fromHex,labFromLinear,labFromRgb,toLinear,toSrgb,type RGB} from '../src/color';
 import {absorption,mixInto,reflectance} from '../src/mix';
-import {excluded,metallics,parsePaints,ranges} from '../src/paints';
+import {clears,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
 import {matcher,suggested} from '../src/match';
 import {median} from '../src/sample';
 
 const paints=parsePaints(table),byCode=(code:string)=>paints.find(p=>p.code===code);
 const mix=(colours:RGB[],parts:number[])=>mixInto([0,0,0],colours.map(absorption),parts).map(toSrgb) as RGB;
-const all={ranges:[...ranges],metallics:false,favourHue:false};
+const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false};
 
 describe('colour difference',()=>{
  it('matches a published CIEDE2000 example',()=>{expect(deltaE([50,2.6772,-79.7751],[50,0,-82.7485])).toBeCloseTo(2.0425,3);});
@@ -23,17 +23,21 @@ describe('paint list',()=>{
   expect(new Set(paints.map(p=>p.range))).toEqual(new Set(ranges));expect(new Set(paints.map(p=>p.code)).size).toBe(paints.length);expect(paints.length).toBeGreaterThan(300);
  });
  it('names only codes that are in the table',()=>{
-  for(const set of [metallics,...excluded.map(e=>e[1])])for(const code of set)expect(table,code).toContain(`|${code}|`);
+  for(const set of [metallics,clears,...excluded.map(e=>e[1])])for(const code of set)expect(table,code).toContain(`|${code}|`);
  });
- it('leaves out inks, washes, clear, transparent, fluorescent and effect paints, named or not',()=>{
-  for(const code of ['72.085','72.094','72.082','70.956','70.934','72.103','70.730','69.055','69.518','73.208','70.831','72.132','69.813','69.701','70.640'])expect(byCode(code),code).toBeUndefined();
-  expect(paints.filter(p=>/\b(wash|ink|glaze|transparent|clear|fluorescent|varnish)\b/i.test(p.name))).toEqual([]);
+ it('leaves out inks, washes, fluorescent and effect paints, named or not',()=>{
+  for(const code of ['72.085','72.094','72.082','72.103','70.730','69.055','69.518','73.208','70.831','72.132','69.813','69.701','70.640'])expect(byCode(code),code).toBeUndefined();
+  expect(paints.filter(p=>/\b(wash|ink|glaze|fluorescent|varnish)\b/i.test(p.name))).toEqual([]);
+ });
+ it('types transparent and clear paints as clear, and nothing else',()=>{
+  expect(paints.filter(p=>p.type==='clear').map(p=>p.code).sort()).toEqual(['70.934','70.935','70.936','70.937','70.938','70.956']);
+  expect(paints.filter(p=>p.type!=='clear'&&/\b(transparent|clear)\b/i.test(p.name))).toEqual([]);
  });
  it('marks metallics, including ones whose name does not say so',()=>{
-  for(const code of ['72.058','72.060','72.053','70.801','70.800','69.066','69.068'])expect(byCode(code)?.metallic,code).toBe(true);
+  for(const code of ['72.058','72.060','72.053','70.801','70.800','69.066','69.068'])expect(byCode(code)?.type,code).toBe('metallic');
  });
  it('keeps solid colours whose names only sound metallic',()=>{
-  const sounding=paints.filter(p=>!p.metallic&&/metal|gold|silver|brass|bronze|copper|steel|chrome|\btin|iron|chain/i.test(p.name)).map(p=>`${p.code} ${p.name}`).sort();
+  const sounding=paints.filter(p=>p.type!=='metallic'&&/metal|gold|silver|brass|bronze|copper|steel|chrome|\btin|iron|chain/i.test(p.name)).map(p=>`${p.code} ${p.name}`).sort();
   expect(sounding).toEqual(['70.857 Golden Olive','70.877 Gold Brown','70.883 Silver Grey','70.897 Bronze Green','70.948 Golden Yellow','72.007 Gold Yellow','72.036 Bronze Brown','72.102 Steel Grey','72.151 Heavy Gold Brown']);
  });
 });
@@ -55,17 +59,22 @@ describe('matching',()=>{
  const match=matcher(paints);
  it('finds a paint by its own colour and suggests it alone',()=>{
   const red=byCode('70.817')!,result=match(red.rgb,all);
-  expect(result.single[0].difference).toBeLessThan(.01);expect(suggested(result)).toBe(result.single[0]);expect(result.metallic).toEqual([]);
+  expect(result.single[0].difference).toBeLessThan(.01);expect(suggested(result)).toBe(result.single[0]);
  });
  it('gets closer with a mix when no single paint fits',()=>{
   const result=match([150,120,200],all);
   expect(result.two!.difference).toBeLessThan(result.single[0].difference);expect(result.three!.difference).toBeLessThan(result.single[0].difference);
   expect(result.two!.parts).toHaveLength(2);expect(result.three!.parts).toHaveLength(3);
  });
- it('never mixes metallics and lists them only on request',()=>{
-  const brass=byCode('70.801')!,result=match(brass.rgb,{...all,metallics:true});
-  expect(result.metallic[0].parts[0].paint.code).toBe('70.801');
-  for(const answer of [...result.single,result.two!,result.three!])for(const {paint} of answer.parts)expect(paint.metallic).toBe(false);
+ it('keeps each search to one paint type',()=>{
+  const normal=match(byCode('70.801')!.rgb,all);
+  for(const answer of [...normal.single,normal.two!,normal.three!])for(const {paint} of answer.parts)expect(paint.type).toBe('normal');
+  for(const [type,code] of [['metallic','70.801'],['clear','70.934']] as const){
+   const result=match(byCode(code)!.rgb,{...all,type});
+   expect(result.single[0].parts[0].paint.code).toBe(code);expect(result.single).toHaveLength(6);expect([result.two,result.three]).toEqual([undefined,undefined]);
+   for(const {parts} of result.single)expect(parts[0].paint.type).toBe(type);
+  }
+  expect(match([200,0,0],{...all,type:'clear',ranges:['Mecha Color']}).single).toEqual([]);
  });
  it('searches only the chosen ranges',()=>{
   const result=match([90,140,60],{...all,ranges:['Mecha Color']});

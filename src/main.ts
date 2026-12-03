@@ -3,11 +3,12 @@ import MatchWorker from './worker?worker&inline';
 import type {Job,Reply} from './worker';
 import {toHex,type RGB} from './color';
 import {closeness,suggested,type Answer,type Result} from './match';
+import type {PaintType} from './paints';
 import {median} from './sample';
 
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
-const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),metallics=get('#metallics'),favour=get('#favour');
+const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),type=get<HTMLSelectElement>('#type'),favour=get('#favour');
 const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),answers=get<HTMLElement>('#answers');
 const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
 
@@ -35,18 +36,20 @@ function card(title:string,answer:Answer,best:boolean){
  box.append(head,compare,list,note);return box;
 }
 
+const warnings:Record<PaintType,string>={
+ normal:'',
+ metallic:'A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch. Metallics are not mixed here.',
+ clear:'Clear paint takes on the color underneath, so its look depends on your base coat and the number of coats. Clears are not mixed here.',
+};
 let current:RGB|undefined,shownTarget:RGB|undefined;
 function render(result:Result){
  const best=suggested(result),cards:HTMLElement[]=[];
  const [first,...others]=result.single;
- if(!first){answers.replaceChildren(element('p','No paints to search. Tick at least one range.','note'));return;}
+ if(!first){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
+ const warning=warnings[result.type];if(warning)cards.push(element('p',warning,'note'));
  cards.push(card('Single paint',first,best===first));
  if(result.two)cards.push(card('Mix of two',result.two,best===result.two));
  if(result.three)cards.push(card('Mix of three',result.three,best===result.three));
- if(result.metallic.length){
-  cards.push(element('h2','Closest metallics'),element('p','A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch. Metallics are never mixed here.','note'));
-  result.metallic.forEach(a=>cards.push(card('Metallic',a,false)));
- }
  if(others.length){cards.push(element('h2','Other single paints'));others.forEach(a=>cards.push(card('Single paint',a,false)));}
  answers.replaceChildren(...cards);
 }
@@ -66,7 +69,7 @@ worker.onmessage=({data}:MessageEvent<Reply>)=>{
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),metallics:metallics.checked,favourHue:favour.checked}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked}};send();
 }
 
 let colour:RGB|undefined;
@@ -145,4 +148,4 @@ addEventListener('dragleave',e=>{if(!e.relatedTarget)stage.classList.remove('ove
 addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');const f=e.dataTransfer?.files[0];if(f)void open(f);else say('That drag carried a link, not a picture file.');});
 
 size.onchange=()=>{if(point)pick(point.x,point.y);};
-for(const input of [...boxes,metallics,favour])input.onchange=()=>{if(colour)ask(colour);};
+for(const input of [...boxes,type,favour])input.onchange=()=>{if(colour)ask(colour);};

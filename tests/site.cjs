@@ -22,11 +22,14 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.screenshot({path:path.join(out,'purple.png')});
   start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
   assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);
-  // Metallics appear only on request, apart from the solid colours.
-  await clickPatch(3);await settled();assert.equal(await page.getByText('Closest metallics').count(),0);
-  await page.locator('#metallics').check();await page.waitForFunction(()=>document.body.innerText.includes('Closest metallics'));await settled();
-  assert.equal((await cards()).length,8);await page.screenshot({path:path.join(out,'metallics.png')});
-  await page.locator('#metallics').uncheck();await settled();
+  // The paint type limits the search; only normal paints are mixed.
+  await clickPatch(3);await settled();assert.equal(await page.locator('#type').inputValue(),'normal');
+  for(const [type,word] of [['metallic','metallic paint'],['clear','Clear paint']]){
+   await page.locator('#type').selectOption(type);await page.waitForFunction(w=>document.querySelector('#answers').innerText.includes(w),word);await settled();
+   const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
+  }
+  await page.locator('input[value="Model Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no paints of this type'));
+  await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Mix of two'));await settled();
   for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).uncheck();
   await page.waitForFunction(()=>[...document.querySelectorAll('.card li small')].every(s=>s.textContent.includes('Mecha Color')));await settled();
   await page.locator('input[value="Mecha Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Tick at least one range'));

@@ -1,11 +1,11 @@
-/** The "My paints" window: tick what you own, or ask how to make any paint in the list. */
+/** The "My paints" window, where you tick what you own. */
 import {toHex} from './color';
 import {load,save} from './bucket';
 import {ranges,type Paint,type PaintType} from './paints';
 
 const typeName:Record<PaintType,string>={normal:'',metallic:'metallic',clear:'clear'};
 
-export function bucketView(changed:()=>void,make:(paint:Paint)=>void){
+export function bucketView(changed:()=>void){
  const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
  const dialog=get<HTMLDialogElement>('#bucket'),list=get<HTMLElement>('#list'),find=get('#find'),only=get('#owned-only'),open=get<HTMLButtonElement>('#mine'),problem=get<HTMLElement>('#unsaved');
  const store=()=>window.localStorage,saved=load(store),owned=new Set(saved.owned);
@@ -22,14 +22,12 @@ export function bucketView(changed:()=>void,make:(paint:Paint)=>void){
   list.replaceChildren(...ranges.map(range=>{
    const group=document.createElement('section'),title=document.createElement('h3');title.textContent=range;group.append(title);
    for(const paint of paints.filter(p=>p.range===range).sort((a,b)=>a.name.localeCompare(b.name))){
-    const row=document.createElement('div'),label=document.createElement('label'),box=document.createElement('input'),chip=document.createElement('span'),name=document.createElement('span'),button=document.createElement('button');
+    const row=document.createElement('div'),label=document.createElement('label'),box=document.createElement('input'),chip=document.createElement('span'),name=document.createElement('span');
     row.className='paint';box.type='checkbox';box.value=paint.code;box.checked=owned.has(paint.code);
     chip.className='swatch';chip.style.background=toHex(paint.rgb);
     name.textContent=[paint.name,paint.code,typeName[paint.type]].filter(Boolean).join(' · ');
     box.onchange=()=>{if(box.checked)owned.add(paint.code);else owned.delete(paint.code);keep();changed();};
-    button.type='button';button.textContent='Make it';button.title=`Find how to make ${paint.name} from your paints`;
-    button.onclick=()=>{dialog.close();only.checked=true;keep();make(paint);};
-    label.append(box,chip,name);row.append(label,button);group.append(row);
+    label.append(box,chip,name);row.append(label);group.append(row);
     rows.push({row,text:`${paint.name} ${paint.code} ${range} ${typeName[paint.type]}`.toLowerCase(),box});
    }
    return group;

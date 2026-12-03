@@ -184,11 +184,6 @@ for(const input of [...boxes,favour,oneRange])input.onchange=again;
 type.onchange=()=>{latest=undefined;answers.replaceChildren();render();again();};
 
 const rangeSet=get<HTMLFieldSetElement>('#ranges');
-/** A paint asked for from the bucket becomes the pick, in place of a colour from the picture. */
-const bucket=bucketView(()=>{rangeSet.disabled=bucket.only;again();},paint=>{
- point=undefined;colour=paint.rgb;marker.hidden=true;rangeSet.disabled=true;
- picked.hidden=false;picked.replaceChildren(swatch(paint.rgb),element('span',`Making ${paint.name} · ${paint.code}`));
- if(type.value!==paint.type){type.value=paint.type;latest=undefined;answers.replaceChildren();render();}
- ask(paint.rgb);
-});
+/** The paint ranges do not apply while only owned paints are used. */
+const bucket=bucketView(()=>{rangeSet.disabled=bucket.only;again();});
 rangeSet.disabled=bucket.only;

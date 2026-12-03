@@ -70,6 +70,5 @@ dialog h2{margin:0;font-size:17px}
 .paint{display:flex;align-items:center;gap:8px;padding:2px 0}
 .paint label{flex:1;flex-direction:row;align-items:center;gap:8px;min-width:0;cursor:pointer}
 .paint .swatch{width:20px;height:20px}
-.paint button{padding:2px 8px;font-size:12px;white-space:nowrap}
 [hidden]{display:none!important}
 @media (max-width:900px){main{flex-direction:column;overflow-y:auto}#controls,#results{width:auto;overflow:visible;border:0;border-bottom:1px solid var(--line)}#stage{min-height:65vh;flex:none}}

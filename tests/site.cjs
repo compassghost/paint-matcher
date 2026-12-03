@@ -61,14 +61,14 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.evaluate(()=>{const t=new DataTransfer();t.setData('text/plain','hello');dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('No picture on the clipboard'));
   await page.setViewportSize({width:390,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'narrow layout scrolls sideways');await page.screenshot({path:path.join(out,'narrow.png')});
-  // The paint bucket: ask for a paint that is not owned, tick some paints, and find them again after a reload.
+  // The paint bucket: with nothing ticked it says so; tick some paints, match from them, and find them again after a reload.
   await page.setViewportSize({width:1280,height:860});await page.locator('#one-range').uncheck();
   await page.locator('#mine').click();await page.waitForFunction(()=>document.querySelectorAll('.paint').length>300);
   const search=async text=>page.locator('#find').fill(text);
-  await search('imperial blue');assert.equal(await page.locator('.paint:visible').count(),1);
-  await page.locator('.paint:visible button').click();
+  await search('imperial blue');assert.equal(await page.locator('.paint:visible').count(),1);assert.equal(await page.locator('.paint button').count(),0);
+  await page.locator('#done').click();await page.locator('#owned-only').check();
   await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no normal paints ticked'));
-  assert.match(await page.locator('#picked').innerText(),/Making Imperial Blue · 72\.020/);assert.equal(await page.locator('#owned-only').isChecked(),true);assert.equal(await page.locator('#ranges').evaluate(e=>e.disabled),true);assert.equal(await page.locator('input[name=range]').first().isDisabled(),true);
+  assert.equal(await page.locator('#ranges').evaluate(e=>e.disabled),true);assert.equal(await page.locator('input[name=range]').first().isDisabled(),true);
   const mine=['70.951','70.950','70.925','70.965','72.022','70.947'];
   await page.locator('#mine').click();await search('');for(const code of mine)await page.locator(`#list input[value="${code}"]`).check();
   assert.equal(await page.locator('#count').innerText(),'6 owned');await page.locator('#mine-only').check();assert.equal(await page.locator('.paint:visible').count(),6);

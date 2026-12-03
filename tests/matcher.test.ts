@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import {describe,it,expect} from 'vitest';
 import table from '../data/Vallejo.md?raw';
-import {deltaE,fromHex,labFromLinear,labFromRgb,toLinear,toSrgb,type RGB} from '../src/color';
+import {deltaE,fromHex,labFromLinear,labFromRgb,toLinear,toSrgb,vividWeight,type RGB} from '../src/color';
 import {absorption,mixInto,reflectance} from '../src/mix';
 import {clears,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
 import {matcher,suggested} from '../src/match';
@@ -16,6 +16,15 @@ describe('colour difference',()=>{
  it('is zero for the same colour and smaller for lightness when hue is favoured',()=>{
   const red=labFromRgb([200,30,30]),dark=labFromRgb([130,15,15]);
   expect(deltaE(red,red)).toBe(0);expect(deltaE(red,dark,4)).toBeLessThan(deltaE(red,dark)/1.8);
+ });
+});
+describe('vividness',()=>{
+ it('counts double for strong colours and not at all differently for grey',()=>{
+  expect(vividWeight(labFromRgb([128,128,128]))).toBeCloseTo(1,2);expect(vividWeight(labFromRgb([255,181,6]))).toBe(.5);
+ });
+ it('no longer ranks a duller yellow first for a vivid yellow pick',()=>{
+  const {single}=matcher(paints)([255,181,6],all),codes=single.map(a=>a.parts[0].paint.code);
+  expect(codes[0]).not.toBe('70.953');expect(['72.005','69.004','72.006']).toContain(codes[0]);
  });
 });
 describe('paint list',()=>{

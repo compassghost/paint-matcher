@@ -1,4 +1,4 @@
-import {deltaE,labFromLinear,labFromRgb,toSrgb,type Lab,type RGB} from './color';
+import {deltaE,labFromLinear,labFromRgb,toSrgb,vividWeight,type Lab,type RGB} from './color';
 import {absorption,mixInto} from './mix';
 import type {Paint,PaintType} from './paints';
 
@@ -31,10 +31,11 @@ interface Candidate{score:number;index:number[];parts:number[];}
 export function matcher(paints:Paint[]){
  const entries:Entry[]=paints.map(paint=>({paint,lab:labFromRgb(paint.rgb)}));
  return function match(target:RGB,options:Options):Result{
-  const goal=labFromRgb(target),kL=options.favourHue?4:1;
+  const goal=labFromRgb(target),kL=options.favourHue?4:1,kC=vividWeight(goal);
+  const differs=(lab:Lab)=>deltaE(goal,lab,kL,kC);
   const wanted=entries.filter(e=>e.paint.type===options.type&&options.ranges.includes(e.paint.range));
   const mixable=options.type==='normal';
-  const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:deltaE(goal,e.lab,kL)})).sort((a,b)=>a.difference-b.difference).slice(0,mixable?3:6);
+  const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:differs(e.lab)})).sort((a,b)=>a.difference-b.difference).slice(0,mixable?3:6);
   const result:Result={type:options.type,single};
   // A screen colour says too little about metallic or see-through paint to predict a mix of it.
   if(!mixable)return result;
@@ -48,7 +49,7 @@ export function matcher(paints:Paint[]){
   const finish=(list:Candidate[]):Answer|undefined=>{
    let best:Answer|undefined;
    for(const c of list){
-    const lab=predict(c.index,c.parts),difference=deltaE(goal,lab,kL);
+    const difference=differs(predict(c.index,c.parts));
     if(!best||difference<best.difference)best={difference,rgb:[toSrgb(out[0]),toSrgb(out[1]),toSrgb(out[2])],parts:c.index.map((i,n)=>({paint:pool[i].paint,parts:c.parts[n]})).sort((a,b)=>b.parts-a.parts)};
    }
    return best;

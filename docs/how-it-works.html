@@ -28,7 +28,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;paddi
 <p>The picked color is the middle value (median) of each of red, green and blue over the sample square, so grain or a stray line pixel does not sway it.</p>
 
 <h2>Comparing colors</h2>
-<p>Colors are converted to CIELAB, a space built around how people see, and compared with the CIEDE2000 difference formula. A difference near 1 is hard to see; above 10 is plainly another color. "Favor hue over lightness" makes differences in lightness count for a quarter as much, which helps when you pick from a shaded or highlighted area.</p>
+<p>Colors are converted to CIELAB, a space built around how people see, and compared with the CIEDE2000 difference formula. A difference near 1 is hard to see; above 10 is plainly another color. One change is made: the standard formula forgives a duller paint rather easily when the picked color is strong, so here a difference in vividness counts for more the stronger the pick is, up to double. "Favor hue over lightness" makes differences in lightness count for a quarter as much, which helps when you pick from a shaded or highlighted area.</p>
 
 <h2>Predicting a mix</h2>
 <p>Paint does not mix like light on a screen: averaging the numbers for blue and yellow gives grey, while the paints give green. So each paint's screen color is first turned into a smooth reflectance spectrum, 18 values across visible light, using the method S. A. Burns describes. Mixing then follows Kubelka-Munk theory, published in 1931, in its simplest form:</p>

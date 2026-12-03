@@ -14,8 +14,14 @@ export function labFromLinear(r:number,g:number,b:number):Lab{
 }
 export const labFromRgb=(rgb:RGB)=>labFromLinear(toLinear(rgb[0]),toLinear(rgb[1]),toLinear(rgb[2]));
 
-/** CIEDE2000. A larger kL makes differences in lightness count for less. */
-export function deltaE(a:Lab,b:Lab,kL=1):number{
+/**
+ * CIEDE2000 forgives a lot of lost vividness in strong colours, so a duller paint can rank first. For matching, a
+ * difference in vividness counts for more the stronger the picked colour is: unchanged for grey, double from 60 up.
+ */
+export const vividWeight=(target:Lab)=>1/(1+Math.min(1,Math.hypot(target[1],target[2])/60));
+
+/** CIEDE2000. A larger kL makes differences in lightness count for less; a smaller kC makes vividness count for more. */
+export function deltaE(a:Lab,b:Lab,kL=1,kC=1):number{
  const rad=Math.PI/180,pow7=(v:number)=>v**7/(v**7+25**7);
  const cMean=(Math.hypot(a[1],a[2])+Math.hypot(b[1],b[2]))/2,g=.5*(1-Math.sqrt(pow7(cMean)));
  const a1=(1+g)*a[1],a2=(1+g)*b[1],c1=Math.hypot(a1,a[2]),c2=Math.hypot(a2,b[2]);
@@ -30,5 +36,6 @@ export function deltaE(a:Lab,b:Lab,kL=1):number{
  const t=1-.17*Math.cos((hMean-30)*rad)+.24*Math.cos(2*hMean*rad)+.32*Math.cos((3*hMean+6)*rad)-.2*Math.cos((4*hMean-63)*rad);
  const sL=1+.015*(lMean-50)**2/Math.sqrt(20+(lMean-50)**2),sC=1+.045*cp,sH=1+.015*cp*t;
  const rT=-2*Math.sqrt(pow7(cp))*Math.sin(60*Math.exp(-(((hMean-275)/25)**2))*rad);
- return Math.sqrt((dL/(kL*sL))**2+(dC/sC)**2+(dH/sH)**2+rT*(dC/sC)*(dH/sH));
+ const chroma=dC/(kC*sC);
+ return Math.sqrt((dL/(kL*sL))**2+chroma**2+(dH/sH)**2+rT*chroma*(dH/sH));
 }

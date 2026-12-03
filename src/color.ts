@@ -7,6 +7,9 @@ export const toSrgb=(v:number)=>{const c=Math.min(1,Math.max(0,v));return Math.r
 export const toHex=(rgb:RGB)=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
 export function fromHex(hex:string):RGB{const m=/^#([0-9a-f]{6})$/i.exec(hex);if(!m)throw Error('Not a colour: '+hex);const n=parseInt(m[1],16);return [n>>16,n>>8&255,n&255];}
 
+/** Black or white, whichever reads better as text on this color. */
+export const inkOn=([r,g,b]:RGB)=>.2126*toLinear(r)+.7152*toLinear(g)+.0722*toLinear(b)>.179?'#000':'#fff';
+
 const f=(t:number)=>t>216/24389?Math.cbrt(t):(24389/27*t+16)/116;
 export function labFromLinear(r:number,g:number,b:number):Lab{
  const x=f((.4124564*r+.3575761*g+.1804375*b)/.95047),y=f(.2126729*r+.7151522*g+.072175*b),z=f((.0193339*r+.119192*g+.9503041*b)/1.08883);

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import MatchWorker from './worker?worker&inline';
 import type {Job,Reply} from './worker';
-import {toHex,type RGB} from './color';
+import {inkOn,toHex,type RGB} from './color';
 import {closeness,mixesRanges,suggested,type Answer,type Result} from './match';
 import type {PaintType} from './paints';
 import {median} from './sample';
@@ -27,15 +27,24 @@ function swatch(rgb:RGB){const e=element('span','','swatch');e.style.background=
 function card(title:string,answer:Answer,best:boolean){
  const box=element('article','','card'+(best?' best':''));
  const head=element('header');head.append(element('h3',title),element('span',best?'Suggested':'','badge'));
- const compare=element('div','','compare');const from=swatch(current!),to=swatch(answer.rgb);from.title='Your pick '+from.title;to.title=(answer.parts.length>1?'Predicted mix ':'Paint ')+to.title;compare.append(from,to);
- const list=element('ul');
- for(const {paint,parts} of answer.parts){
-  const item=element('li'),text=element('span');
-  text.append(element('b',(answer.parts.length>1?`${parts} ${parts===1?'part':'parts'} · `:'')+paint.name),element('small',`${paint.code} · ${paint.range}`));
-  item.append(swatch(paint.rgb),text);list.append(item);
+ const alone=answer.parts.length===1;
+ const compare=element('div','','compare');const from=swatch(current!),to=swatch(answer.rgb);from.title='Your pick '+from.title;to.title=(alone?'Paint ':'Predicted mix ')+to.title;compare.append(from,to);
+ // How close it is stays available on hover without taking a row.
+ compare.title=`${closeness(answer.difference)} (difference ${answer.difference.toFixed(1)})`;
+ box.append(head,compare);
+ if(alone){
+  // A single paint is named on its own color.
+  const {paint}=answer.parts[0];to.classList.add('named');to.style.color=inkOn(paint.rgb);
+  to.append(element('b',paint.name),element('small',`${paint.code} · ${paint.range}`));
+ }else{
+  const list=element('ul');
+  for(const {paint,parts} of answer.parts){
+   const item=element('li'),text=element('span');
+   text.append(element('b',`${parts} ${parts===1?'part':'parts'} · ${paint.name}`),element('small',`${paint.code} · ${paint.range}`));
+   item.append(swatch(paint.rgb),text);list.append(item);
+  }
+  box.append(list);
  }
- const note=element('p',`${closeness(answer.difference)} (difference ${answer.difference.toFixed(1)})`,'note');
- box.append(head,compare,list,note);
  if(mixesRanges(answer))box.append(element('p','Mixes two ranges, which may need different thinning.','note ranges'));
  return box;
 }

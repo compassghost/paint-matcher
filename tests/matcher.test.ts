@@ -107,6 +107,11 @@ describe('matching',()=>{
   const yellow=match([255,181,6],{...all,preferOneRange:true});
   expect(mixesRanges(match([255,181,6],all).two[0])).toBe(true);expect(yellow.two.some(a=>!mixesRanges(a))).toBe(true);
  });
+ it('skips the mix search when only single paints are wanted',()=>{
+  const result=match([150,120,200],{...all,most:1});
+  expect(result.single).toHaveLength(6);expect([...result.two,...result.three]).toEqual([]);
+  expect(result.single).toEqual(match([150,120,200],all).single);
+ });
  it('keeps each search to one paint type',()=>{
   const normal=match(byCode('70.801')!.rgb,all);
   for(const answer of [...normal.single,...normal.two,...normal.three])for(const {paint} of answer.parts)expect(paint.type).toBe('normal');

@@ -6,6 +6,7 @@ import {closeness,mixesRanges,suggested,type Answer,type Result} from './match';
 import type {PaintType} from './paints';
 import {median} from './sample';
 import {bucketView} from './bucket-view';
+import {mostPaints} from './release';
 
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
@@ -15,6 +16,9 @@ const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),
 const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
 
 get<HTMLElement>('#unbuilt').remove();
+const mixing=mostPaints>1;
+// The page starts with the mixing controls hidden.
+if(mixing){get<HTMLElement>('#tabs').hidden=false;get<HTMLElement>('#one-range-label').hidden=false;answers.setAttribute('role','tabpanel');}
 let point:{x:number;y:number}|undefined,revision=0,working=false,next:Job|undefined;
 /** Text appears here only when something has gone wrong. */
 const say=(message:string)=>{status.textContent=message;};
@@ -49,10 +53,11 @@ function card(title:string,answer:Answer,best:boolean){
  return box;
 }
 
+const unmixed=(what:string)=>mixing?` ${what} are not mixed here.`:'';
 const warnings:Record<PaintType,string>={
  normal:'',
- metallic:'A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch. Metallics are not mixed here.',
- clear:'Clear paint takes on the color underneath, so its look depends on your base coat and the number of coats. Clears are not mixed here.',
+ metallic:'A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch.'+unmixed('Metallics'),
+ clear:'Clear paint takes on the color underneath, so its look depends on your base coat and the number of coats.'+unmixed('Clears'),
 };
 const kinds:Record<PaintType,string>={normal:'normal',metallic:'metallic',clear:'clear'};
 let current:RGB|undefined,shownTarget:RGB|undefined;
@@ -60,12 +65,12 @@ let current:RGB|undefined,shownTarget:RGB|undefined;
 let view=1,latest:Result|undefined;
 const titles=['Single paint','Mix of two','Mix of three'];
 function render(){
- const mixable=type.value==='normal',shown=mixable?view:1;
+ const mixable=mixing&&type.value==='normal',shown=mixable?view:1;
  // Nothing is suggested when even the closest answer is far off.
  const nearest=latest&&suggested(latest),best=nearest&&nearest.difference<14?nearest:undefined;
  tabs.forEach((tab,i)=>{const chosen=i+1===shown;tab.disabled=!mixable&&i>0;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;
   const holds=mixable&&!!best&&best.parts.length===i+1;tab.classList.toggle('holds',holds);tab.title=holds?'Holds the suggested answer':'';});
- answers.setAttribute('aria-labelledby','tab-'+shown);
+ if(mixing)answers.setAttribute('aria-labelledby','tab-'+shown);
  if(!latest)return;
  if(!latest.single.length){
   const why=bucket.only?`You have no ${kinds[latest.type]} paints ticked. Open My paints, or untick "Only use my paints".`:boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.';
@@ -73,7 +78,7 @@ function render(){
  }
  const list=[latest.single,latest.two,latest.three][shown-1],cards:HTMLElement[]=[];
  const warning=warnings[latest.type];if(warning)cards.push(element('p',warning,'note'));
- list.forEach((a,i)=>cards.push(card(`${titles[shown-1]} · option ${i+1}`,a,a===best)));
+ list.forEach((a,i)=>cards.push(card(mixing?`${titles[shown-1]} · option ${i+1}`:`Option ${i+1}`,a,a===best)));
  if(!list.length){const one=latest.single[0];cards.push(element('p',`No mix of ${shown===2?'two':'three'} paints found that beats the closest single paint, ${one.parts[0].paint.name} (difference ${one.difference.toFixed(1)}). See the 1 paint tab.`,'note'));}
  answers.replaceChildren(...cards);
 }
@@ -99,7 +104,7 @@ worker.onmessage=({data}:MessageEvent<Reply>)=>{
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked,owned:bucket.only?bucket.owned():undefined}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked,owned:bucket.only?bucket.owned():undefined,most:mostPaints}};send();
 }
 
 /** `colour` is what the panel shows; `kept` is the clicked color it returns to when the pointer leaves the picture. */

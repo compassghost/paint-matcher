@@ -9,6 +9,8 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
  const cards=()=>page.locator('.card').allInnerTexts();
  try{
   await page.goto(pathToFileURL(path.join(root,'docs','index.html')).href);
+  // Start with an empty paint bucket, whatever an earlier run left behind.
+  await page.evaluate(()=>localStorage.clear());await page.reload();
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
   assert.equal(await page.title(),'Paint Matcher');assert.equal(await page.locator('#unbuilt').count(),0);
   // Four flat patches, pasted as the user would paste a picture. The real clipboard is not touched.
@@ -56,6 +58,23 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.evaluate(()=>{const t=new DataTransfer();t.setData('text/plain','hello');dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('No picture on the clipboard'));
   await page.setViewportSize({width:390,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'narrow layout scrolls sideways');await page.screenshot({path:path.join(out,'narrow.png')});
+  // The paint bucket: ask for a paint that is not owned, tick some paints, and find them again after a reload.
+  await page.setViewportSize({width:1280,height:860});await page.locator('#one-range').uncheck();
+  await page.locator('#mine').click();await page.waitForFunction(()=>document.querySelectorAll('.paint').length>300);
+  const search=async text=>page.locator('#find').fill(text);
+  await search('imperial blue');assert.equal(await page.locator('.paint:visible').count(),1);
+  await page.locator('.paint:visible button').click();
+  await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no normal paints ticked'));
+  assert.match(await page.locator('#picked').innerText(),/Making Imperial Blue · 72\.020/);assert.equal(await page.locator('#owned-only').isChecked(),true);assert.equal(await page.locator('#ranges').evaluate(e=>e.disabled),true);assert.equal(await page.locator('input[name=range]').first().isDisabled(),true);
+  const mine=['70.951','70.950','70.925','70.965','72.022','70.947'];
+  await page.locator('#mine').click();await search('');for(const code of mine)await page.locator(`#list input[value="${code}"]`).check();
+  assert.equal(await page.locator('#count').innerText(),'6 owned');await page.locator('#mine-only').check();assert.equal(await page.locator('.paint:visible').count(),6);
+  await page.screenshot({path:path.join(out,'bucket.png')});await page.locator('#done').click();await settled();
+  await tab(2).click();const made=await page.locator('.card li small').allInnerTexts();assert.ok(made.length&&made.every(t=>mine.some(code=>t.startsWith(code))),made.join());
+  await page.screenshot({path:path.join(out,'made.png')});
+  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.paint').length>300);
+  assert.equal(await page.locator('#mine').innerText(),'My paints (6)');assert.equal(await page.locator('#owned-only').isChecked(),true);assert.equal(await page.locator('#list input:checked').count(),6);
+  await page.evaluate(()=>localStorage.clear());
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

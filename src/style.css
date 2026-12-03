@@ -56,5 +56,18 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px
 li{display:flex;gap:9px;align-items:center}
 li>span:last-child{display:flex;flex-direction:column;min-width:0}
 li small{color:var(--dim)}
+fieldset:disabled{opacity:.45}
+dialog{width:min(560px,calc(100vw - 24px));height:min(720px,calc(100vh - 24px));padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text)}
+dialog[open]{display:flex;flex-direction:column;gap:10px}
+dialog::backdrop{background:#0008}
+dialog header,dialog footer{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+dialog h2{margin:0;font-size:17px}
+#find{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+#list{flex:1;min-height:0;overflow-y:auto;border:1px solid var(--line);border-radius:7px;padding:0 10px 8px}
+#list h3{position:sticky;top:0;margin:0;padding:8px 0 4px;background:var(--panel);font-size:13px}
+.paint{display:flex;align-items:center;gap:8px;padding:2px 0}
+.paint label{flex:1;flex-direction:row;align-items:center;gap:8px;min-width:0;cursor:pointer}
+.paint .swatch{width:20px;height:20px}
+.paint button{padding:2px 8px;font-size:12px;white-space:nowrap}
 [hidden]{display:none!important}
 @media (max-width:900px){main{flex-direction:column;overflow-y:auto}#controls,#results{width:auto;overflow:visible;border:0;border-bottom:1px solid var(--line)}#stage{min-height:65vh;flex:none}}

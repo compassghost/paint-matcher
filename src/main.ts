@@ -5,6 +5,7 @@ import {toHex,type RGB} from './color';
 import {closeness,mixesRanges,suggested,type Answer,type Result} from './match';
 import type {PaintType} from './paints';
 import {median} from './sample';
+import {bucketView} from './bucket-view';
 
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
@@ -44,6 +45,7 @@ const warnings:Record<PaintType,string>={
  metallic:'A screen color cannot show metallic paint, and some listed colors are far paler than the real thing. Check a real swatch. Metallics are not mixed here.',
  clear:'Clear paint takes on the color underneath, so its look depends on your base coat and the number of coats. Clears are not mixed here.',
 };
+const kinds:Record<PaintType,string>={normal:'normal',metallic:'metallic',clear:'clear'};
 let current:RGB|undefined,shownTarget:RGB|undefined;
 /** The chosen number of paints, and the last answers, so changing tabs needs no new search. */
 let view=1,latest:Result|undefined;
@@ -56,7 +58,10 @@ function render(){
   const holds=mixable&&!!best&&best.parts.length===i+1;tab.classList.toggle('holds',holds);tab.title=holds?'Holds the suggested answer':'';});
  answers.setAttribute('aria-labelledby','tab-'+shown);
  if(!latest)return;
- if(!latest.single.length){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
+ if(!latest.single.length){
+  const why=bucket.only?`You have no ${kinds[latest.type]} paints ticked. Open My paints, or untick "Only use my paints".`:boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.';
+  answers.replaceChildren(element('p',why,'note'));return;
+ }
  const list=[latest.single,latest.two,latest.three][shown-1],cards:HTMLElement[]=[];
  const warning=warnings[latest.type];if(warning)cards.push(element('p',warning,'note'));
  list.forEach((a,i)=>cards.push(card(`${titles[shown-1]} · option ${i+1}`,a,a===best)));
@@ -76,6 +81,7 @@ function send(){
 }
 worker.onerror=()=>{working=false;busy(false);say('Matching failed in this browser.');};
 worker.onmessage=({data}:MessageEvent<Reply>)=>{
+ if('paints' in data){bucket.fill(data.paints);return;}
  working=false;
  // A newer pick replaces this answer.
  if(data.id===revision){busy(false);if('error' in data)say(data.error);else{current=shownTarget;latest=data.result;render();}}
@@ -84,7 +90,7 @@ worker.onmessage=({data}:MessageEvent<Reply>)=>{
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked,owned:bucket.only?bucket.owned():undefined}};send();
 }
 
 let colour:RGB|undefined;
@@ -145,7 +151,7 @@ file.onchange=()=>{const f=file.files?.[0];if(f)void open(f);file.value='';};
 const noPicture='No picture on the clipboard.';
 const isPicture=(type:string)=>type.startsWith('image/');
 addEventListener('paste',e=>{
- const data=e.clipboardData;if(!data)return;
+ const data=e.clipboardData;if(!data||bucket.isOpen)return;
  // Some sources list a copied image only among the items, not the files.
  const found=[...data.files].find(f=>isPicture(f.type))??[...data.items].find(i=>i.kind==='file'&&isPicture(i.type))?.getAsFile();
  if(found){e.preventDefault();void open(found);}
@@ -167,3 +173,13 @@ const again=()=>{if(colour)ask(colour);};
 for(const input of [...boxes,favour,oneRange])input.onchange=again;
 /** Only normal paints are mixed, so the mix tabs rest for the other types. */
 type.onchange=()=>{latest=undefined;answers.replaceChildren();render();again();};
+
+const rangeSet=get<HTMLFieldSetElement>('#ranges');
+/** A paint asked for from the bucket becomes the pick, in place of a colour from the picture. */
+const bucket=bucketView(()=>{rangeSet.disabled=bucket.only;again();},paint=>{
+ point=undefined;colour=paint.rgb;marker.hidden=true;rangeSet.disabled=true;
+ picked.hidden=false;picked.replaceChildren(swatch(paint.rgb),element('span',`Making ${paint.name} · ${paint.code}`));
+ if(type.value!==paint.type){type.value=paint.type;latest=undefined;answers.replaceChildren();render();}
+ ask(paint.rgb);
+});
+rangeSet.disabled=bucket.only;

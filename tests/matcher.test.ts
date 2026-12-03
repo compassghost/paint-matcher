@@ -6,6 +6,7 @@ import {absorption,mixInto,reflectance} from '../src/mix';
 import {clears,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
 import {matcher,mixesRanges,rangePenalty,suggested} from '../src/match';
 import {median} from '../src/sample';
+import {load,save} from '../src/bucket';
 
 const paints=parsePaints(table),byCode=(code:string)=>paints.find(p=>p.code===code);
 const mix=(colours:RGB[],parts:number[])=>mixInto([0,0,0],colours.map(absorption),parts).map(toSrgb) as RGB;
@@ -115,6 +116,26 @@ describe('matching',()=>{
   const result=match([90,140,60],{...all,ranges:['Mecha Color']});
   for(const answer of [...result.single,...result.two,...result.three])for(const {paint} of answer.parts)expect(paint.range).toBe('Mecha Color');
   expect(match([1,2,3],{...all,ranges:[]})).toMatchObject({single:[],two:[],three:[]});
+ });
+});
+describe('paint bucket',()=>{
+ const match=matcher(paints);
+ it('uses only owned paints, whatever the ticked ranges, to make one that is missing',()=>{
+  const wanted=byCode('72.020')!,owned=['70.951','70.950','70.925','70.965','72.022','70.947'];
+  const result=match(wanted.rgb,{...all,ranges:[],owned});
+  for(const answer of [...result.single,...result.two,...result.three])for(const {paint} of answer.parts)expect(owned).toContain(paint.code);
+  expect(result.two[0].difference).toBeLessThan(result.single[0].difference);
+ });
+ it('copes with an empty bucket and with a single paint',()=>{
+  expect(match([10,20,30],{...all,owned:[]})).toMatchObject({single:[],two:[],three:[]});
+  const one=match([10,20,30],{...all,owned:['70.951']});expect(one.single).toHaveLength(1);expect([...one.two,...one.three]).toEqual([]);
+ });
+ it('keeps the list between visits and shrugs off bad or refused storage',()=>{
+  const held=new Map<string,string>(),store=()=>({getItem:(k:string)=>held.get(k)??null,setItem:(k:string,v:string)=>{held.set(k,v);}});
+  expect(load(store)).toEqual({owned:[],only:false});
+  expect(save(store,{owned:['70.951'],only:true})).toBe(true);expect(load(store)).toEqual({owned:['70.951'],only:true});
+  for(const key of held.keys())held.set(key,'{not json');expect(load(store)).toEqual({owned:[],only:false});
+  const refused=()=>{throw Error('denied');};expect(load(refused)).toEqual({owned:[],only:false});expect(save(refused,{owned:[],only:false})).toBe(false);
  });
 });
 describe('sampling',()=>{

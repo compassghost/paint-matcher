@@ -37,7 +37,9 @@
     <option value="clear">Clear</option>
    </select>
   </label>
-  <fieldset>
+  <button id="mine" type="button">My paints (0)</button>
+  <label class="check"><input type="checkbox" id="owned-only" autocomplete="off"> Only use my paints</label>
+  <fieldset id="ranges">
    <legend>Paint ranges</legend>
    <label class="check"><input type="checkbox" name="range" value="Mecha Color" checked> Mecha Color</label>
    <label class="check"><input type="checkbox" name="range" value="Model Color" checked> Model Color</label>
@@ -69,6 +71,21 @@
   <div id="answers" role="tabpanel" aria-labelledby="tab-1" aria-live="polite" aria-busy="false"><p class="note">Click a color in the picture.</p></div>
  </aside>
 </main>
+<dialog id="bucket" aria-labelledby="bucket-title">
+ <header>
+  <h2 id="bucket-title">My paints</h2>
+  <span id="count"></span>
+ </header>
+ <p class="note">Tick the paints you own. The list is saved in this browser only.</p>
+ <p id="unsaved" class="note" role="alert" hidden>This browser would not save the list. It will last until the page is closed.</p>
+ <input id="find" type="search" placeholder="Search by name or code" aria-label="Search paints" autocomplete="off">
+ <label class="check"><input type="checkbox" id="mine-only" autocomplete="off"> Show only mine</label>
+ <div id="list"></div>
+ <footer>
+  <button id="clear" type="button">Untick all</button>
+  <button id="done" type="button">Done</button>
+ </footer>
+</dialog>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>

@@ -6,7 +6,8 @@ export interface Part{paint:Paint;parts:number;}
 export interface Answer{parts:Part[];rgb:RGB;difference:number;}
 /** The closest answers using one, two and three paints, best first. */
 export interface Result{type:PaintType;single:Answer[];two:Answer[];three:Answer[];}
-export interface Options{ranges:string[];type:PaintType;favourHue:boolean;preferOneRange:boolean;}
+/** `owned`, when given, is the codes of the paints that may be used, whatever their range. */
+export interface Options{ranges:string[];type:PaintType;favourHue:boolean;preferOneRange:boolean;owned?:string[];}
 
 /** How much closer a mix across ranges must be to rank above one that stays within a range, when asked to prefer that. */
 export const rangePenalty=2;
@@ -23,7 +24,9 @@ function recipes(count:number,most:number){
  };
  grow([],most);return out;
 }
-const pairRecipes=recipes(2,6),tripleRecipes=recipes(3,7);
+const usual=[recipes(2,6),recipes(3,7)];
+// With few paints to choose from, finer proportions are affordable and matter more.
+const fine=[recipes(2,12),recipes(3,10)],fewPaints=80;
 
 /** Keeps the lowest-scoring items without sorting millions of them. */
 function shortlist<T extends {score:number}>(size:number){
@@ -38,7 +41,8 @@ export function matcher(paints:Paint[]){
  return function match(target:RGB,options:Options):Result{
   const goal=labFromRgb(target),kL=options.favourHue?4:1,kC=vividWeight(goal);
   const differs=(lab:Lab)=>deltaE(goal,lab,kL,kC);
-  const wanted=entries.filter(e=>e.paint.type===options.type&&options.ranges.includes(e.paint.range));
+  const owned=options.owned&&new Set(options.owned);
+  const wanted=entries.filter(e=>e.paint.type===options.type&&(owned?owned.has(e.paint.code):options.ranges.includes(e.paint.range)));
   const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:differs(e.lab)})).sort((a,b)=>a.difference-b.difference).slice(0,6);
   const result:Result={type:options.type,single,two:[],three:[]};
   // A screen colour says too little about metallic or see-through paint to predict a mix of it.
@@ -70,7 +74,7 @@ export function matcher(paints:Paint[]){
    return {
     try(index:number[]){
      const within=prefer&&oneRange(index);
-     for(const parts of index.length===2?pairRecipes:tripleRecipes){
+     for(const parts of (pool.length<=fewPaints?fine:usual)[index.length-2]){
       const score=rough(predict(index,parts));
       if(score<any.worst)any.add({score,index:[...index],parts});
       if(within&&score<same.worst)same.add({score,index:[...index],parts});

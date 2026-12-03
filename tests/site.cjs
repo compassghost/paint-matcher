@@ -17,7 +17,15 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=240;const x=c.getContext('2d');['#2f5fb0','#9678c8','#c23d2e','#8a6a2c'].forEach((fill,i)=>{x.fillStyle=fill;x.fillRect(i*100,0,100,240);});return new Promise(done=>c.toBlob(blob=>{const t=new DataTransfer();t.items.add(new File([blob],'image.png',{type:'image/png'}));dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));done();},'image/png'));});
   await page.waitForFunction(()=>!document.querySelector('#picture').hidden&&document.querySelector('#picture').width===400);
   const clickPatch=async i=>{const p=await page.evaluate(i=>{const c=document.querySelector('#picture'),b=c.getBoundingClientRect(),s=Math.min(b.width/c.width,b.height/c.height);return {x:b.left+(b.width-c.width*s)/2+(i*100+50)*s,y:b.top+(b.height-c.height*s)/2+120*s};},i);await page.mouse.click(p.x,p.y);return p;};
-  let start=Date.now();const at=await clickPatch(1);await settled();console.log(`first match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  // Pointing is enough: no click needed.
+  const patch=i=>page.evaluate(i=>{const c=document.querySelector('#picture'),b=c.getBoundingClientRect(),s=Math.min(b.width/c.width,b.height/c.height);return {x:b.left+(b.width-c.width*s)/2+(i*100+50)*s,y:b.top+(b.height-c.height*s)/2+120*s};},i);
+  const shows=hex=>page.waitForFunction(h=>document.querySelector('#picked').innerText.includes(h),hex);
+  const hover=async i=>{const p=await patch(i);await page.mouse.move(p.x,p.y,{steps:3});};
+  await hover(0);await shows('#2F5FB0');await settled();assert.equal(await page.locator('.card').count(),6);assert.equal(await page.locator('#marker').isVisible(),false);
+  await hover(3);await shows('#8A6A2C');await settled();
+  // A click keeps a color: the panel returns to it when the pointer leaves the picture.
+  await clickPatch(2);await shows('#C23D2E');await hover(0);await shows('#2F5FB0');await page.mouse.move(40,500);await shows('#C23D2E');await settled();
+  let start=Date.now();const at=await clickPatch(1);await shows('#9678C8');await settled();console.log(`first match: ${((Date.now()-start)/1000).toFixed(1)} s`);
   assert.match(await page.locator('#picked').innerText(),/#9678C8/);
   const m=await page.locator('#marker').boundingBox();assert.ok(Math.abs(m.x+m.width/2-at.x)<2&&Math.abs(m.y+m.height/2-at.y)<2,'marker sits on the pick');
   // The tabs on the right choose how many paints; switching them needs no new search.

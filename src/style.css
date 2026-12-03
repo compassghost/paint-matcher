@@ -40,8 +40,8 @@ button{cursor:pointer}
 #marker{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #000;pointer-events:none}
 #picked{display:flex;align-items:center;gap:10px;margin:0;font-variant-numeric:tabular-nums}
 #answers{display:flex;flex-direction:column;gap:10px}
-#answers[aria-busy=true]{opacity:.45}
-#answers[aria-busy=true]::before{content:"Matching…"}
+/* Only a slow search dims the panel, so following the pointer does not make it flicker. */
+#answers[aria-busy=true]{opacity:.45;transition:opacity .15s .7s}
 h2{margin:10px 0 0;font-size:14px}
 .note{margin:0;color:var(--dim);font-size:12px}
 .card{border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:8px}

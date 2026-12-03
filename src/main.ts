@@ -102,7 +102,8 @@ function ask(target:RGB){
  next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked,owned:bucket.only?bucket.owned():undefined}};send();
 }
 
-let colour:RGB|undefined;
+/** `colour` is what the panel shows; `kept` is the clicked color it returns to when the pointer leaves the picture. */
+let colour:RGB|undefined,kept:RGB|undefined,resting:ReturnType<typeof setTimeout>|undefined;
 function sample(x:number,y:number):RGB{
  const n=Number(size.value),half=n>>1,left=Math.max(0,x-half),top=Math.max(0,y-half),w=Math.min(canvas.width,x+half+1)-left,h=Math.min(canvas.height,y+half+1)-top;
  return median(context().getImageData(left,top,w,h).data,w,h);
@@ -126,14 +127,26 @@ function mark(){
  const p=placed(),s=stage.getBoundingClientRect();
  marker.style.left=`${p.left-s.left-stage.clientLeft+(point.x+.5)*p.scale}px`;marker.style.top=`${p.top-s.top-stage.clientTop+(point.y+.5)*p.scale}px`;
 }
+/** Puts a color in the panel; one already there is not searched for again. */
+function show(rgb:RGB){
+ if(colour&&colour.join()===rgb.join())return;
+ colour=rgb;picked.hidden=false;picked.replaceChildren(swatch(rgb),element('span',`${toHex(rgb)} · RGB ${rgb.join(', ')}`));
+ ask(rgb);
+}
 function pick(x:number,y:number){
- point={x,y};colour=sample(x,y);mark();magnify(x,y);
- picked.hidden=false;picked.replaceChildren(swatch(colour),element('span',`${toHex(colour)} · RGB ${colour.join(', ')}`));
- ask(colour);
+ clearTimeout(resting);point={x,y};kept=sample(x,y);mark();magnify(x,y);show(kept);
+}
+function leave(){
+ clearTimeout(resting);if(point)magnify(point.x,point.y);if(kept)show(kept);
 }
 
-canvas.addEventListener('pointermove',e=>{const at=under(e);if(at)magnify(at.x,at.y);});
-canvas.addEventListener('pointerleave',()=>{if(point)magnify(point.x,point.y);});
+canvas.addEventListener('pointermove',e=>{
+ const at=under(e);if(!at){leave();return;}
+ magnify(at.x,at.y);if(e.pointerType==='touch')return;
+ // Searching waits for the pointer to settle, so crossing the picture on the way elsewhere changes nothing.
+ clearTimeout(resting);resting=setTimeout(()=>show(sample(at.x,at.y)),120);
+});
+canvas.addEventListener('pointerleave',leave);
 canvas.addEventListener('pointerup',e=>{const at=under(e);if(at&&e.button===0){canvas.focus({preventScroll:true});pick(at.x,at.y);}});
 canvas.addEventListener('keydown',e=>{
  const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!move)return;
@@ -149,9 +162,9 @@ async function open(blob:Blob){
   if(picture.width*picture.height>64_000_000){picture.close();throw Error('Choose a picture under 64 megapixels.');}
   canvas.width=picture.width;canvas.height=picture.height;
   const c=context();c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(picture,0,0);picture.close();
-  canvas.hidden=false;empty.hidden=true;point=colour=undefined;revision++;next=undefined;busy(false);say('');
+  clearTimeout(resting);canvas.hidden=false;empty.hidden=true;point=colour=kept=undefined;revision++;next=undefined;busy(false);say('');
   marker.hidden=true;picked.hidden=true;loupe.getContext('2d')!.clearRect(0,0,loupe.width,loupe.height);
-  latest=undefined;render();answers.replaceChildren(element('p','Click a color in the picture.','note'));
+  latest=undefined;render();answers.replaceChildren(element('p','Point at a color in the picture. Click to keep it.','note'));
  }catch(e){say(e instanceof DOMException?'That file could not be read as a picture.':(e as Error).message);}
 }
 

@@ -11,7 +11,7 @@
 <header id="top">
  <div>
   <h1>Paint Matcher</h1>
-  <p id="tagline">Click a color in a picture to find the closest Vallejo paint or mix. NOT GENERATIVE AI.</p>
+  <p id="tagline">Point at a color in a picture to find the closest Vallejo paint or mix. NOT GENERATIVE AI.</p>
  </div>
  <span id="credit">Paint colors from <a href="https://github.com/Arcturus5404/miniature-paints" target="_blank" rel="noopener noreferrer">miniature-paints</a> (MIT). Not affiliated with Vallejo.</span>
 </header>
@@ -56,7 +56,7 @@
  </aside>
  <div id="stage">
   <p id="empty">Paste or drop a picture</p>
-  <canvas id="picture" tabindex="0" aria-label="Picture. Click a color, or move the pick with the arrow keys." hidden></canvas>
+  <canvas id="picture" tabindex="0" aria-label="Picture. Point at a color, click to keep it, or move the pick with the arrow keys." hidden></canvas>
   <div id="marker" hidden></div>
  </div>
  <aside id="results">
@@ -68,7 +68,7 @@
     <button type="button" role="tab" id="tab-3" data-paints="3" aria-selected="false" aria-controls="answers" tabindex="-1">3 paints</button>
    </div>
   </div>
-  <div id="answers" role="tabpanel" aria-labelledby="tab-1" aria-live="polite" aria-busy="false"><p class="note">Click a color in the picture.</p></div>
+  <div id="answers" role="tabpanel" aria-labelledby="tab-1" aria-live="polite" aria-busy="false"><p class="note">Point at a color in the picture. Click to keep it.</p></div>
  </aside>
 </main>
 <dialog id="bucket" aria-labelledby="bucket-title">

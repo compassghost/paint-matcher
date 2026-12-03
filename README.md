@@ -1,6 +1,6 @@
 # Paint Matcher
 
-Paste or choose a picture, click a color, and get the closest Vallejo paints and mixes. Tabs on the right switch between answers using one, two or three paints. Mixes that do not beat the best single paint are left out, and mixes within one range can be preferred. Everything runs in the browser: the built page is a single file whose content security policy forbids network requests. No generative AI.
+Paste or choose a picture, point at a color, and get the closest Vallejo paints and mixes; click to keep a color. Tabs on the right switch between answers using one, two or three paints. Mixes that do not beat the best single paint are left out, and mixes within one range can be preferred. Everything runs in the browser: the built page is a single file whose content security policy forbids network requests. No generative AI.
 
 Tick the paints you own under **My paints** (saved in the browser) and turn on **Only use my paints** to match and mix from those alone.
 ## Paints

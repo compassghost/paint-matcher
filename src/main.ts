@@ -9,6 +9,7 @@ import {median} from './sample';
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
 const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),type=get<HTMLSelectElement>('#type'),favour=get('#favour');
+const most=get('#most'),mostValue=get<HTMLOutputElement>('#most-value');
 const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),answers=get<HTMLElement>('#answers');
 const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
 
@@ -70,7 +71,7 @@ worker.onmessage=({data}:MessageEvent<Reply>)=>{
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,most:Number(most.value) as 1|2|3}};send();
 }
 
 let colour:RGB|undefined;
@@ -149,4 +150,8 @@ addEventListener('dragleave',e=>{if(!e.relatedTarget)stage.classList.remove('ove
 addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');const f=e.dataTransfer?.files[0];if(f)void open(f);else say('That drag carried a link, not a picture file.');});
 
 size.onchange=()=>{if(point)pick(point.x,point.y);};
-for(const input of [...boxes,type,favour])input.onchange=()=>{if(colour)ask(colour);};
+const again=()=>{if(colour)ask(colour);};
+for(const input of [...boxes,favour])input.onchange=again;
+/** Only normal paints are mixed, so the slider rests for the other types. */
+type.onchange=()=>{most.disabled=type.value!=='normal';again();};
+most.oninput=()=>{mostValue.value=most.value;again();};

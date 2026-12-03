@@ -5,7 +5,8 @@ import type {Paint,PaintType} from './paints';
 export interface Part{paint:Paint;parts:number;}
 export interface Answer{parts:Part[];rgb:RGB;difference:number;}
 export interface Result{type:PaintType;single:Answer[];two?:Answer;three?:Answer;}
-export interface Options{ranges:string[];type:PaintType;favourHue:boolean;}
+/** `most` is the largest number of paints in one answer. */
+export interface Options{ranges:string[];type:PaintType;favourHue:boolean;most:1|2|3;}
 
 interface Entry{paint:Paint;lab:Lab;absorption?:Float64Array;}
 const gcd=(a:number,b:number):number=>b?gcd(b,a%b):a;
@@ -34,11 +35,12 @@ export function matcher(paints:Paint[]){
   const goal=labFromRgb(target),kL=options.favourHue?4:1,kC=vividWeight(goal);
   const differs=(lab:Lab)=>deltaE(goal,lab,kL,kC);
   const wanted=entries.filter(e=>e.paint.type===options.type&&options.ranges.includes(e.paint.range));
-  const mixable=options.type==='normal';
-  const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:differs(e.lab)})).sort((a,b)=>a.difference-b.difference).slice(0,mixable?3:6);
-  const result:Result={type:options.type,single};
   // A screen colour says too little about metallic or see-through paint to predict a mix of it.
-  if(!mixable)return result;
+  const most=options.type==='normal'?options.most:1;
+  // Without mixes, more single paints are worth listing.
+  const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:differs(e.lab)})).sort((a,b)=>a.difference-b.difference).slice(0,most>1?3:6);
+  const result:Result={type:options.type,single};
+  if(most===1)return result;
   // Identical screen colours would only repeat the same mixes.
   const pool=[...new Map(wanted.map(e=>[e.paint.rgb.join(),e])).values()];
   for(const e of pool)e.absorption??=absorption(e.paint.rgb);
@@ -60,6 +62,7 @@ export function matcher(paints:Paint[]){
    for(const parts of pairRecipes){const score=rough(predict(index,parts));if(score<pairs.worst)pairs.add({score,index:[a,b],parts});}
   }
   const found=pairs.take();result.two=finish(found);
+  if(most===2)return result;
   // A third paint is tried on top of the most promising pairs.
   const seeds=[...new Map(found.map(c=>[c.index.join(),c.index])).values()].slice(0,80);
   const triples=shortlist<Candidate>(300),trio=[0,0,0],tried=new Set<string>();

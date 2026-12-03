@@ -22,11 +22,17 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.screenshot({path:path.join(out,'purple.png')});
   start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
   assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);
+  // The slider limits how many paints go into an answer.
+  for(const [most,count,mixes] of [['1',6,0],['2',4,1],['3',5,2]]){
+   await page.locator('#most').fill(most);await page.waitForFunction(n=>document.querySelectorAll('.card').length===n&&document.querySelector('#answers').getAttribute('aria-busy')==='false',count,{timeout:90000});
+   assert.equal((await cards()).filter(t=>t.includes('Mix of')).length,mixes);assert.equal(await page.locator('#most-value').innerText(),most);
+   if(most==='1')await page.screenshot({path:path.join(out,'single.png')});
+  }
   // The paint type limits the search; only normal paints are mixed.
   await clickPatch(3);await settled();assert.equal(await page.locator('#type').inputValue(),'normal');
   for(const [type,word] of [['metallic','metallic paint'],['clear','Clear paint']]){
    await page.locator('#type').selectOption(type);await page.waitForFunction(w=>document.querySelector('#answers').innerText.includes(w),word);await settled();
-   const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
+   assert.equal(await page.locator('#most').isDisabled(),true);const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
   }
   await page.locator('input[value="Model Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no paints of this type'));
   await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Mix of two'));await settled();

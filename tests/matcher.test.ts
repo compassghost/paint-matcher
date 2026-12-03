@@ -9,7 +9,7 @@ import {median} from '../src/sample';
 
 const paints=parsePaints(table),byCode=(code:string)=>paints.find(p=>p.code===code);
 const mix=(colours:RGB[],parts:number[])=>mixInto([0,0,0],colours.map(absorption),parts).map(toSrgb) as RGB;
-const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false};
+const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false,most:3 as 1|2|3};
 
 describe('colour difference',()=>{
  it('matches a published CIEDE2000 example',()=>{expect(deltaE([50,2.6772,-79.7751],[50,0,-82.7485])).toBeCloseTo(2.0425,3);});
@@ -74,6 +74,11 @@ describe('matching',()=>{
   const result=match([150,120,200],all);
   expect(result.two!.difference).toBeLessThan(result.single[0].difference);expect(result.three!.difference).toBeLessThan(result.single[0].difference);
   expect(result.two!.parts).toHaveLength(2);expect(result.three!.parts).toHaveLength(3);
+ });
+ it('uses no more paints than asked for',()=>{
+  const one=match([150,120,200],{...all,most:1}),two=match([150,120,200],{...all,most:2});
+  expect(one.single).toHaveLength(6);expect([one.two,one.three]).toEqual([undefined,undefined]);expect(suggested(one)).toBe(one.single[0]);
+  expect(two.single).toHaveLength(3);expect(two.two!.parts).toHaveLength(2);expect(two.three).toBeUndefined();
  });
  it('keeps each search to one paint type',()=>{
   const normal=match(byCode('70.801')!.rgb,all);

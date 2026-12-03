@@ -17,6 +17,8 @@ label.check{flex-direction:row;align-items:center;gap:8px}
 fieldset{margin:0;border:1px solid var(--line);border-radius:7px;display:flex;flex-direction:column;gap:6px}
 input,select,button{font:inherit;color:inherit;max-width:100%}
 input[type=checkbox]{accent-color:var(--accent);margin:0}
+input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+input[type=range]:disabled{opacity:.45}
 select,button{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 button{cursor:pointer}
 #loupe{width:99px;height:99px;flex:none;align-self:center;border:1px solid var(--line);border-radius:7px;image-rendering:pixelated}

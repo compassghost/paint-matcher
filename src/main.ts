@@ -2,13 +2,13 @@
 import MatchWorker from './worker?worker&inline';
 import type {Job,Reply} from './worker';
 import {toHex,type RGB} from './color';
-import {closeness,suggested,type Answer,type Result} from './match';
+import {closeness,mixesRanges,suggested,type Answer,type Result} from './match';
 import type {PaintType} from './paints';
 import {median} from './sample';
 
 const get=<T extends Element=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!;
 const stage=get<HTMLElement>('#stage'),canvas=get<HTMLCanvasElement>('#picture'),marker=get<HTMLElement>('#marker'),empty=get<HTMLElement>('#empty');
-const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),type=get<HTMLSelectElement>('#type'),favour=get('#favour');
+const status=get<HTMLElement>('#status'),file=get('#file'),size=get<HTMLSelectElement>('#size'),type=get<HTMLSelectElement>('#type'),favour=get('#favour'),oneRange=get('#one-range');
 const tabs=[...document.querySelectorAll<HTMLButtonElement>('#tabs button')];
 const loupe=get<HTMLCanvasElement>('#loupe'),picked=get<HTMLElement>('#picked'),answers=get<HTMLElement>('#answers');
 const boxes=[...document.querySelectorAll<HTMLInputElement>('input[name=range]')];
@@ -34,7 +34,9 @@ function card(title:string,answer:Answer,best:boolean){
   item.append(swatch(paint.rgb),text);list.append(item);
  }
  const note=element('p',`${closeness(answer.difference)} (difference ${answer.difference.toFixed(1)})`,'note');
- box.append(head,compare,list,note);return box;
+ box.append(head,compare,list,note);
+ if(mixesRanges(answer))box.append(element('p','Mixes two ranges, which may need different thinning.','note ranges'));
+ return box;
 }
 
 const warnings:Record<PaintType,string>={
@@ -57,8 +59,8 @@ function render(){
  if(!latest.single.length){answers.replaceChildren(element('p',boxes.some(b=>b.checked)?'The ticked ranges have no paints of this type.':'No paints to search. Tick at least one range.','note'));return;}
  const list=[latest.single,latest.two,latest.three][shown-1],cards:HTMLElement[]=[];
  const warning=warnings[latest.type];if(warning)cards.push(element('p',warning,'note'));
- list.forEach((a,i)=>cards.push(card(i?`${titles[shown-1]} · option ${i+1}`:`${titles[shown-1]} · closest`,a,a===best)));
- if(!list.length)cards.push(element('p','Too few paints for a mix of this size.','note'));
+ list.forEach((a,i)=>cards.push(card(`${titles[shown-1]} · option ${i+1}`,a,a===best)));
+ if(!list.length){const one=latest.single[0];cards.push(element('p',`No mix of ${shown===2?'two':'three'} paints found that beats the closest single paint, ${one.parts[0].paint.name} (difference ${one.difference.toFixed(1)}). See the 1 paint tab.`,'note'));}
  answers.replaceChildren(...cards);
 }
 function choose(paints:number){view=paints;render();get<HTMLElement>('#results').scrollTop=0;}
@@ -82,7 +84,7 @@ worker.onmessage=({data}:MessageEvent<Reply>)=>{
 
 function ask(target:RGB){
  busy(true);say('');
- next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked}};send();
+ next={id:++revision,target,options:{ranges:boxes.filter(b=>b.checked).map(b=>b.value),type:type.value as PaintType,favourHue:favour.checked,preferOneRange:oneRange.checked}};send();
 }
 
 let colour:RGB|undefined;
@@ -134,7 +136,7 @@ async function open(blob:Blob){
   const c=context();c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(picture,0,0);picture.close();
   canvas.hidden=false;empty.hidden=true;point=colour=undefined;revision++;next=undefined;busy(false);say('');
   marker.hidden=true;picked.hidden=true;loupe.getContext('2d')!.clearRect(0,0,loupe.width,loupe.height);
-  answers.replaceChildren(element('p','Click a colour in the picture.','note'));
+  latest=undefined;render();answers.replaceChildren(element('p','Click a color in the picture.','note'));
  }catch(e){say(e instanceof DOMException?'That file could not be read as a picture.':(e as Error).message);}
 }
 
@@ -162,6 +164,6 @@ addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');co
 
 size.onchange=()=>{if(point)pick(point.x,point.y);};
 const again=()=>{if(colour)ask(colour);};
-for(const input of [...boxes,favour])input.onchange=again;
+for(const input of [...boxes,favour,oneRange])input.onchange=again;
 /** Only normal paints are mixed, so the mix tabs rest for the other types. */
 type.onchange=()=>{latest=undefined;answers.replaceChildren();render();again();};

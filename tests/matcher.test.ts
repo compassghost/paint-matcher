@@ -4,12 +4,12 @@ import table from '../data/Vallejo.md?raw';
 import {deltaE,fromHex,labFromLinear,labFromRgb,toLinear,toSrgb,vividWeight,type RGB} from '../src/color';
 import {absorption,mixInto,reflectance} from '../src/mix';
 import {clears,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
-import {matcher,suggested} from '../src/match';
+import {matcher,mixesRanges,rangePenalty,suggested} from '../src/match';
 import {median} from '../src/sample';
 
 const paints=parsePaints(table),byCode=(code:string)=>paints.find(p=>p.code===code);
 const mix=(colours:RGB[],parts:number[])=>mixInto([0,0,0],colours.map(absorption),parts).map(toSrgb) as RGB;
-const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false};
+const all={ranges:[...ranges] as string[],type:'normal' as PaintType,favourHue:false,preferOneRange:false};
 
 describe('colour difference',()=>{
  it('matches a published CIEDE2000 example',()=>{expect(deltaE([50,2.6772,-79.7751],[50,0,-82.7485])).toBeCloseTo(2.0425,3);});
@@ -81,6 +81,25 @@ describe('matching',()=>{
    expect(list.map(a=>a.difference)).toEqual(list.map(a=>a.difference).sort((a,b)=>a-b));
    expect(new Set(list.map(a=>a.parts.map(p=>p.paint.code).sort().join())).size).toBe(count);
   });
+ });
+ it('offers no mix that is not closer than the best single paint',()=>{
+  const exact=match(byCode('70.817')!.rgb,all);expect([...exact.two,...exact.three]).toEqual([]);
+  for(const pick of [[255,171,11],[255,181,6],[150,120,200],[40,40,45],[240,240,238],[193,60,47]] as RGB[]){
+   const result=match(pick,all);
+   for(const answer of [...result.two,...result.three])expect(answer.difference,pick.join()).toBeLessThan(result.single[0].difference);
+  }
+ });
+ it('ranks a mix across ranges first only when it is clearly closer, if one range is preferred',()=>{
+  for(const pick of [[255,181,6],[150,120,200],[90,140,60],[138,106,44]] as RGB[]){
+   const plain=match(pick,all),preferred=match(pick,{...all,preferOneRange:true});
+   for(const list of [preferred.two,preferred.three]){
+    const ranks=list.map(a=>a.difference+(mixesRanges(a)?rangePenalty:0));expect(ranks,pick.join()).toEqual([...ranks].sort((a,b)=>a-b));
+   }
+   expect(preferred.two[0].difference).toBeGreaterThanOrEqual(plain.two[0].difference-1e-9);
+   expect(preferred.two[0].difference).toBeLessThanOrEqual(plain.two[0].difference+rangePenalty);
+  }
+  const yellow=match([255,181,6],{...all,preferOneRange:true});
+  expect(mixesRanges(match([255,181,6],all).two[0])).toBe(true);expect(yellow.two.some(a=>!mixesRanges(a))).toBe(true);
  });
  it('keeps each search to one paint type',()=>{
   const normal=match(byCode('70.801')!.rgb,all);

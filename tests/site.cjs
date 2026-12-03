@@ -5,7 +5,7 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
  const env={...process.env,CUDA_VISIBLE_DEVICES:''};delete env.ELECTRON_RUN_AS_NODE;
  const app=await electron.launch({args:[path.join(__dirname,'test-main.cjs')],env});const page=await app.firstWindow();const errors=[],requests=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!/^(file|data|blob):/.test(r.url()))requests.push(r.url());});
- const settled=()=>page.waitForFunction(()=>document.querySelector('#answers').getAttribute('aria-busy')==='false'&&document.querySelector('.card'),null,{timeout:90000,polling:100});
+ const settled=()=>page.waitForFunction(()=>document.querySelector('#answers').getAttribute('aria-busy')==='false'&&document.querySelector('#answers').childElementCount>0,null,{timeout:90000,polling:100});
  const cards=()=>page.locator('.card').allInnerTexts();
  try{
   await page.goto(pathToFileURL(path.join(root,'docs','index.html')).href);
@@ -33,7 +33,8 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await tab(1).focus();await page.keyboard.press('ArrowRight');assert.equal(await tab(2).getAttribute('aria-selected'),'true');
   // The chosen tab stays for the next pick.
   start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
-  assert.equal(await tab(2).getAttribute('aria-selected'),'true');assert.match((await cards())[0],/Mix of two/);
+  // This patch is exactly one paint, so no mix is offered.
+  assert.equal(await tab(2).getAttribute('aria-selected'),'true');assert.equal((await cards()).length,0);assert.match(await page.locator('#answers').innerText(),/No mix of two paints[\s\S]*Scarlet/);
   await tab(1).click();assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);await tab(3).click();
   // The paint type limits the search; only normal paints are mixed.
   await clickPatch(3);await settled();assert.equal(await page.locator('#type').inputValue(),'normal');
@@ -48,6 +49,9 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.waitForFunction(()=>[...document.querySelectorAll('.card li small')].every(s=>s.textContent.includes('Mecha Color')));await settled();
   await page.locator('input[value="Mecha Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Tick at least one range'));
   await page.locator('input[value="Mecha Color"]').check();await settled();
+  for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).check();
+  await clickPatch(1);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#9678C8'));await settled();await tab(2).click();
+  await page.locator('#one-range').check();await settled();assert.ok((await cards()).length>0);await page.screenshot({path:path.join(out,'one-range.png')});
   await page.locator('#picture').focus();const before=await page.locator('#marker').boundingBox();await page.keyboard.press('Shift+ArrowRight');assert.ok((await page.locator('#marker').boundingBox()).x>before.x);await settled();
   await page.evaluate(()=>{const t=new DataTransfer();t.setData('text/plain','hello');dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('No picture on the clipboard'));

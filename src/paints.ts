@@ -38,6 +38,12 @@ export const excluded:[string,Set<string>][]=[
  ['primer',codes('70.640-70.644')],
 ];
 
+/** Screen colours that replace the table's where a real bottle showed it to be off. Estimates, not measurements. */
+export const corrections:Record<string,string>={
+ // Royal Blue: the table has #1A427D, much duller than paint from the bottle (judged from a photo of a dab, 2026-12-03).
+ '70.809':'#19408D',
+};
+
 /** Reads the Markdown table of the miniature-paints project, keeping the normal, metallic and clear paints of the three ranges. */
 export function parsePaints(table:string):Paint[]{
  const out:Paint[]=[];
@@ -45,7 +51,7 @@ export function parsePaints(table:string):Paint[]{
   const cells=line.split('|').map(c=>c.trim()),code=cells[2];
   const hex=/`(#[0-9a-f]{6})`/i.exec(cells[7]??'')?.[1];
   if(!hex||!(ranges as readonly string[]).includes(cells[3])||excluded.some(([,set])=>set.has(code)))continue;
-  out.push({name:cells[1],code,range:cells[3],rgb:fromHex(hex),type:metallics.has(code)?'metallic':clears.has(code)?'clear':'normal'});
+  out.push({name:cells[1],code,range:cells[3],rgb:fromHex(corrections[code]??hex),type:metallics.has(code)?'metallic':clears.has(code)?'clear':'normal'});
  }
  return out;
 }

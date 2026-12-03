@@ -7,7 +7,7 @@ Tick the paints you own under **My paints** (saved in the browser) and turn on *
 
 **Mecha Color**, **Model Color** and **Game Color**. The **Paint type** dropdown limits a search to Normal (solid colors, the default), Metallics or Clear (transparent and clear, found only in Model Color). Only normal paints are mixed. Inks, washes, glazes, fluorescent paints, effects, varnishes and primers are left out. Many are not labelled as such in the source table, so [src/paints.ts](src/paints.ts) lists them by product code. Corrections go there.
 
-The colors come from [miniature-paints](https://github.com/Arcturus5404/miniature-paints) by Rick Fleuren, MIT license ([copy](data/LICENSE-miniature-paints.txt)). `data/Vallejo.md` is that project's table, unchanged. The values are approximate. This project is not affiliated with Vallejo.
+The colors come from [miniature-paints](https://github.com/Arcturus5404/miniature-paints) by Rick Fleuren, MIT license ([copy](data/LICENSE-miniature-paints.txt)). `data/Vallejo.md` is that project's table, unchanged. The values are approximate; replacements for entries that real bottles showed to be off are listed under `corrections` in [src/paints.ts](src/paints.ts). This project is not affiliated with Vallejo.
 
 ## Build and test
 

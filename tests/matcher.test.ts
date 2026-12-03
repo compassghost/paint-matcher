@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import table from '../data/Vallejo.md?raw';
 import {deltaE,fromHex,labFromLinear,labFromRgb,toLinear,toSrgb,vividWeight,type RGB} from '../src/color';
 import {absorption,mixInto,reflectance} from '../src/mix';
-import {clears,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
+import {clears,corrections,excluded,metallics,parsePaints,ranges,type PaintType} from '../src/paints';
 import {matcher,mixesRanges,rangePenalty,suggested} from '../src/match';
 import {median} from '../src/sample';
 import {load,save} from '../src/bucket';
@@ -34,6 +34,11 @@ describe('paint list',()=>{
  });
  it('names only codes that are in the table',()=>{
   for(const set of [metallics,clears,...excluded.map(e=>e[1])])for(const code of set)expect(table,code).toContain(`|${code}|`);
+ });
+ it('applies colours corrected against real bottles',()=>{
+  for(const [code,hex] of Object.entries(corrections))expect(byCode(code)?.rgb,code).toEqual(fromHex(hex));
+  const {single}=matcher(paints)(fromHex('#1B439A'),all);
+  expect(single[0].parts[0].paint.code).toBe('70.809');expect(single[0].difference).toBeLessThan(4);
  });
  it('leaves out inks, washes, fluorescent and effect paints, named or not',()=>{
   for(const code of ['72.085','72.094','72.082','72.103','70.730','69.055','69.518','73.208','70.831','72.132','69.813','69.701','70.640'])expect(byCode(code),code).toBeUndefined();

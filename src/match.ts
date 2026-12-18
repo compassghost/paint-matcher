@@ -7,7 +7,7 @@ export interface Answer{parts:Part[];rgb:RGB;difference:number;}
 /** The closest answers using one, two and three paints, best first. */
 export interface Result{type:PaintType;single:Answer[];two:Answer[];three:Answer[];}
 /** `owned`, when given, is the codes of the paints that may be used, whatever their range. */
-export interface Options{ranges:string[];type:PaintType;favourHue:boolean;preferOneRange:boolean;owned?:string[];most?:number;}
+export interface Options{ranges:string[];type:PaintType;favourHue:boolean;preferOneRange:boolean;owned?:string[];}
 
 /** How much closer a mix across ranges must be to rank above one that stays within a range, when asked to prefer that. */
 export const rangePenalty=2;
@@ -46,7 +46,7 @@ export function matcher(paints:Paint[]){
   const single=wanted.map(e=>({parts:[{paint:e.paint,parts:1}],rgb:e.paint.rgb,difference:differs(e.lab)})).sort((a,b)=>a.difference-b.difference).slice(0,6);
   const result:Result={type:options.type,single,two:[],three:[]};
   // A screen colour says too little about metallic or see-through paint to predict a mix of it.
-  if(options.type!=='normal'||options.most===1)return result;
+  if(options.type!=='normal')return result;
   const prefer=options.preferOneRange;
   // Identical screen colours would only repeat the same mixes, unless the range they come from matters.
   const pool=[...new Map(wanted.map(e=>[e.paint.rgb.join()+(prefer?e.paint.range:''),e])).values()];

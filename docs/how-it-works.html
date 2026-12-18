@@ -30,17 +30,24 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;paddi
 <h2>Comparing colors</h2>
 <p>Colors are converted to CIELAB, a space built around how people see, and compared with the CIEDE2000 difference formula. A difference near 1 is hard to see; above 10 is plainly another color. One change is made: the standard formula forgives a duller paint rather easily when the picked color is strong, so here a difference in vividness counts for more the stronger the pick is, up to double. "Favor hue over lightness" makes differences in lightness count for a quarter as much, which helps when you pick from a shaded or highlighted area.</p>
 
+<h2>Predicting a mix</h2>
+<p>Paint does not mix like light on a screen: averaging the numbers for blue and yellow gives grey, while the paints give green. So each paint's screen color is first turned into a smooth reflectance spectrum, 18 values across visible light, using the method S. A. Burns describes. Mixing then follows Kubelka-Munk theory, published in 1931, in its simplest form:</p>
+<pre>K/S of a paint = (1 &minus; R)&sup2; / (2R)
+K/S of a mix   = average of the paints' K/S, weighted by parts
+R of the mix   = 1 + K/S &minus; &radic;((K/S)&sup2; + 2 K/S)</pre>
+<p>R is the share of light reflected at one wavelength. It is kept between 4% and 97%, because no real paint reflects nothing or everything. The mixed spectrum is turned back into a screen color.</p>
+
 <h2>Searching</h2>
-<p>Every paint of the chosen type and ranges is compared with your pick, and the six closest are listed, each as it comes from the bottle. Mixes of two and three paints are still being researched: their predictions are not yet reliable enough to offer.</p>
+<p>Every pair of paints is tried in whole-number recipes of up to six parts in total. A third paint is then tried on top of the most promising pairs, up to seven parts in total. The tabs on the right list the closest answers with one, two or three paints. A mix is listed only if it comes closer than the best single paint. Ranges can differ in how thin they are, so "Prefer mixes from one range" ranks a mix across ranges lower unless it is more than 2 closer. The suggested answer is the one with the fewest paints that comes within 1.5 of the closest; a dot marks its tab.</p>
 
 <h2>Your paint bucket</h2>
-<p>Under "My paints" you can tick what you own. With "Only use my paints" on, answers use just those, whichever ranges they come from. The list is saved in your browser's storage on this device and is sent nowhere; clearing your browser data removes it.</p>
+<p>Under "My paints" you can tick what you own. With "Only use my paints" on, answers and mixes use just those, whichever ranges they come from, and with 80 paints or fewer finer proportions are tried (up to 12 parts for two paints, 10 for three). The list is saved in your browser's storage on this device and is sent nowhere; clearing your browser data removes it.</p>
 
 <h2>Which paints are included</h2>
-<p>Paints from Vallejo Mecha Color, Model Color and Game Color. A search covers one paint type at a time: Normal (solid colors), Metallics or Clear (transparent and clear paints, which are only in Model Color). Inks, washes, glazes, fluorescent paints, effect paints, varnishes and primers are left out. Many entries do not say what they are by name, so they were sorted by product code; if you spot a wrong one, please report it.</p>
+<p>Paints from Vallejo Mecha Color, Model Color and Game Color. A search covers one paint type at a time: Normal (solid colors), Metallics or Clear (transparent and clear paints, which are only in Model Color). Only normal paints are mixed. Inks, washes, glazes, fluorescent paints, effect paints, varnishes and primers are left out. Many entries do not say what they are by name, so they were sorted by product code; if you spot a wrong one, please report it.</p>
 
 <h2>Limits</h2>
-<p>The paint colors are approximate screen values from a community table, not measurements; where a real bottle showed one to be clearly off (so far Royal Blue 70.809), it has been replaced with an estimate from a photo. Your picture's lighting and your screen change what you pick and see. Treat an answer as a starting point and test it before painting.</p>
+<p>The paint colors are approximate screen values from a community table, not measurements; where a real bottle showed one to be clearly off (so far Royal Blue 70.809), it has been replaced with an estimate from a photo. Real mixes also depend on how strong each pigment is, which a screen color cannot show: dark and intense paints often take over faster than predicted. Your picture's lighting and your screen change what you pick and see. Treat a recipe as a starting point and test it before painting.</p>
 <p class="note">Paint data: <a href="https://github.com/Arcturus5404/miniature-paints" target="_blank" rel="noopener noreferrer">miniature-paints</a>, MIT license, &copy; 2022 Rick Fleuren. Vallejo is a trademark of its owner; this site is not affiliated with or endorsed by them. Source code: <a href="https://github.com/compassghost/paint-matcher" target="_blank" rel="noopener noreferrer">paint-matcher repository</a>.</p>
 </main>
 </body>

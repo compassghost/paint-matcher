@@ -13,6 +13,7 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.evaluate(()=>localStorage.clear());await page.reload();
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
   assert.equal(await page.title(),'Paint Matcher');assert.equal(await page.locator('#unbuilt').count(),0);
+  assert.equal(await page.locator('#verify').isVisible(),true);assert.match(await page.locator('#verify').innerText(),/swatches, not the actual paints[\s\S]*before finalizing/);
   // Four flat patches, pasted as the user would paste a picture. The real clipboard is not touched.
   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=240;const x=c.getContext('2d');['#2f5fb0','#9678c8','#c23d2e','#8a6a2c'].forEach((fill,i)=>{x.fillStyle=fill;x.fillRect(i*100,0,100,240);});return new Promise(done=>c.toBlob(blob=>{const t=new DataTransfer();t.items.add(new File([blob],'image.png',{type:'image/png'}));dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));done();},'image/png'));});
   await page.waitForFunction(()=>!document.querySelector('#picture').hidden&&document.querySelector('#picture').width===400);
@@ -25,35 +26,52 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await hover(3);await shows('#8A6A2C');await settled();
   // A click keeps a color: the panel returns to it when the pointer leaves the picture.
   await clickPatch(2);await shows('#C23D2E');await hover(0);await shows('#2F5FB0');await page.mouse.move(40,500);await shows('#C23D2E');await settled();
-  let start=Date.now();const at=await clickPatch(1);await shows('#9678C8');await settled();console.log(`match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  let start=Date.now();const at=await clickPatch(1);await shows('#9678C8');await settled();console.log(`first match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  assert.match(await page.locator('#picked').innerText(),/#9678C8/);
   const m=await page.locator('#marker').boundingBox();assert.ok(Math.abs(m.x+m.width/2-at.x)<2&&Math.abs(m.y+m.height/2-at.y)<2,'marker sits on the pick');
-  // Only single paints are offered: no tabs, no mixing controls, no mixes.
-  assert.equal(await page.locator('#tabs').isVisible(),false);assert.equal(await page.locator('#one-range').isVisible(),false);
-  const single=async()=>{const text=await cards();assert.equal(text.length,6);assert.equal(await page.locator('.card li, .card p').count(),0);assert.ok(!text.some(t=>/mix/i.test(t)),text.join());return text;};
-  await single();assert.doesNotMatch(await page.locator('body').innerText(),/\bmix/i);
+  // The tabs on the right choose how many paints; switching them needs no new search.
+  const tab=n=>page.locator('#tab-'+n);
+  assert.equal(await tab(1).getAttribute('aria-selected'),'true');assert.equal((await cards()).length,6);
+  assert.equal(await page.locator('#tabs button.holds').count(),1);
+  const box=await page.locator('#tabs').boundingBox();assert.ok(box.x>(await page.evaluate(()=>innerWidth))/2,'tabs are on the right');
+  let suggestions=0;
+  for(const [n,count,title] of [[2,4,'Mix of two'],[3,4,'Mix of three'],[1,6,'Single paint']]){
+   await tab(n).click();assert.equal(await page.locator('#answers').getAttribute('aria-busy'),'false');
+   const text=await cards();assert.equal(text.length,count);assert.ok(text.every(t=>t.includes(title)),text.join());suggestions+=await page.locator('.card.best').count();
+   await page.screenshot({path:path.join(out,'tab-'+n+'.png')});
+  }
+  assert.equal(suggestions,1);
+  await tab(1).focus();await page.keyboard.press('ArrowRight');assert.equal(await tab(2).getAttribute('aria-selected'),'true');
+  // The chosen tab stays for the next pick.
+  start=Date.now();await clickPatch(2);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#C23D2E'));await settled();console.log(`next match: ${((Date.now()-start)/1000).toFixed(1)} s`);
+  // This patch is exactly one paint, so no mix is offered.
+  assert.equal(await tab(2).getAttribute('aria-selected'),'true');assert.equal((await cards()).length,0);assert.match(await page.locator('#answers').innerText(),/No mix of two paints[\s\S]*Scarlet/);
+  await tab(1).click();assert.match((await cards())[0],/Scarlet[\s\S]*70\.817/);
   // A single paint is named on its color, with no separate rows underneath.
-  await clickPatch(2);await shows('#C23D2E');await settled();assert.match((await single())[0],/Option 1[\s\S]*Scarlet[\s\S]*70\.817/);
-  assert.match(await page.locator('.card .compare .named').first().innerText(),/Scarlet[\s\S]*70\.817 · Model Color/);
-  assert.match(await page.locator('.card .compare').first().getAttribute('title'),/difference 0\.0/);await page.screenshot({path:path.join(out,'single.png')});
-  // The paint type limits the search.
-  assert.equal(await page.locator('#type').inputValue(),'normal');
+  assert.match(await page.locator('.card .compare .named').first().innerText(),/Scarlet[\s\S]*70\.817 · Model Color/);assert.equal(await page.locator('.card li, .card p').count(),0);
+  assert.match(await page.locator('.card .compare').first().getAttribute('title'),/difference 0\.0/);await page.screenshot({path:path.join(out,'single.png')});await tab(3).click();
+  // The paint type limits the search; only normal paints are mixed.
+  await clickPatch(3);await settled();assert.equal(await page.locator('#type').inputValue(),'normal');
   for(const [type,word] of [['metallic','metallic paint'],['clear','Clear paint']]){
    await page.locator('#type').selectOption(type);await page.waitForFunction(w=>document.querySelector('#answers').innerText.includes(w),word);await settled();
-   assert.equal((await cards()).length,6);assert.doesNotMatch(await page.locator('#answers').innerText(),/mixed/);await page.screenshot({path:path.join(out,type+'.png')});
+   assert.equal(await tab(1).getAttribute('aria-selected'),'true');assert.equal(await tab(2).isDisabled(),true);const shown=await cards();assert.equal(shown.length,6);assert.ok(!shown.some(t=>t.includes('Mix of')),shown.join());await page.screenshot({path:path.join(out,type+'.png')});
   }
   await page.locator('input[value="Model Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('no paints of this type'));
-  await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelectorAll('.card').length===6);
+  await page.locator('input[value="Model Color"]').check();await page.locator('#type').selectOption('normal');await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Mix of three'));await settled();
+  assert.equal(await tab(3).getAttribute('aria-selected'),'true','the mix tab comes back with normal paints');
   for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).uncheck();
   await page.waitForFunction(()=>[...document.querySelectorAll('.card small')].every(s=>s.textContent.includes('Mecha Color')));await settled();
   await page.locator('input[value="Mecha Color"]').uncheck();await page.waitForFunction(()=>document.querySelector('#answers').innerText.includes('Tick at least one range'));
   await page.locator('input[value="Mecha Color"]').check();await settled();
   for(const name of ['Model Color','Game Color'])await page.locator(`input[value="${name}"]`).check();
+  await clickPatch(1);await page.waitForFunction(()=>document.querySelector('#picked').innerText.includes('#9678C8'));await settled();await tab(2).click();
+  await page.locator('#one-range').check();await settled();assert.ok((await cards()).length>0);await page.screenshot({path:path.join(out,'one-range.png')});
   await page.locator('#picture').focus();const before=await page.locator('#marker').boundingBox();await page.keyboard.press('Shift+ArrowRight');assert.ok((await page.locator('#marker').boundingBox()).x>before.x);await settled();
   await page.evaluate(()=>{const t=new DataTransfer();t.setData('text/plain','hello');dispatchEvent(new ClipboardEvent('paste',{clipboardData:t,cancelable:true}));});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('No picture on the clipboard'));
   await page.setViewportSize({width:390,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'narrow layout scrolls sideways');await page.screenshot({path:path.join(out,'narrow.png')});
   // The paint bucket: with nothing ticked it says so; tick some paints, match from them, and find them again after a reload.
-  await page.setViewportSize({width:1280,height:860});
+  await page.setViewportSize({width:1280,height:860});await page.locator('#one-range').uncheck();
   await page.locator('#mine').click();await page.waitForFunction(()=>document.querySelectorAll('.paint').length>300);
   const search=async text=>page.locator('#find').fill(text);
   await search('imperial blue');assert.equal(await page.locator('.paint:visible').count(),1);assert.equal(await page.locator('.paint button').count(),0);
@@ -64,7 +82,8 @@ const {_electron:electron}=require('@playwright/test');const assert=require('nod
   await page.locator('#mine').click();await search('');for(const code of mine)await page.locator(`#list input[value="${code}"]`).check();
   assert.equal(await page.locator('#count').innerText(),'6 owned');await page.locator('#mine-only').check();assert.equal(await page.locator('.paint:visible').count(),6);
   await page.screenshot({path:path.join(out,'bucket.png')});await page.locator('#done').click();await settled();
-  const owned=await page.locator('.card .named small').allInnerTexts();assert.ok(owned.length===6&&owned.every(t=>mine.some(code=>t.startsWith(code))),owned.join());
+  await tab(2).click();const made=await page.locator('.card li small').allInnerTexts();assert.ok(made.length&&made.every(t=>mine.some(code=>t.startsWith(code))),made.join());
+  await page.screenshot({path:path.join(out,'made.png')});
   await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.paint').length>300);
   assert.equal(await page.locator('#mine').innerText(),'My paints (6)');assert.equal(await page.locator('#owned-only').isChecked(),true);assert.equal(await page.locator('#list input:checked').count(),6);
   await page.evaluate(()=>localStorage.clear());
